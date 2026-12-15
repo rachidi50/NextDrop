@@ -34,6 +34,6 @@ function Inner() {
     { to: '/app', key: 'n.overview', icon: LayoutDashboard, owner: true }, { to: '/app/live', key: 'n.live', icon: Radio, live: !!data?.live }, { to: '/app/events', key: 'n.events', icon: CalendarDays }, { to: '/app/requests', key: 'n.requests', icon: ListMusic }, { to: '/app/qr', key: 'n.qr', icon: QrCode },
     { to: '/app/earnings', key: 'n.earnings', icon: Banknote, owner: true }, { to: '/app/withdrawals', key: 'n.withdrawals', icon: Wallet, owner: true }, { to: '/app/analytics', key: 'n.analytics', icon: BarChart3, owner: true }, { to: '/app/subscription', key: 'n.subscription', icon: CreditCard, owner: true }, { to: '/app/profile', key: 'n.profile', icon: User, owner: true }, { to: '/app/settings', key: 'n.settings', icon: Settings, owner: true },
   ];
-  return <DashShell items={all.filter((i) => owner || !i.owner)} home="/app" name={me.dj!.stageName} banner={<Banners />} top={<Bellbox />} />;
+  return <DashShell items={all.filter((i) => owner || !i.owner)} home="/app" name={me.dj!.stageName} banner={<Banners />} top={owner && <Bellbox />} />;
 }
 export default function DjLayout() { return <RequireRole roles={['dj', 'team']}><Inner /></RequireRole>; }

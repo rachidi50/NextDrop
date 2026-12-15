@@ -43,7 +43,9 @@ Trial: 30 days, Pro features, 8 %, no card. After it ends, the DJ needs a plan t
 
 | Command | Does |
 |---|---|
-| `npm run dev` | Database, API (4000) and web app (5173) |
+| `npm run dev` | Database, API (4000) and web app (5173). Uses `MONGODB_URI` from `.env` when it is set |
+| `npm run dev:local` | The same with the local database, whatever `.env` says. Works offline |
+| `zsh scripts/save-db-password.sh` | Puts a new database password in `.env` and tests the connection |
 | `npm test` | Server and client tests |
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | Production build, including static public pages |

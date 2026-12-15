@@ -5,9 +5,11 @@ import { z } from 'zod';
 import { env } from '../config/env.js';
 import { inTransaction } from '../config/db.js';
 import { parse, SESSION_COOKIE, signIn, signOut, userFromToken } from '../middleware/index.js';
-import { DJ, Event, EmailOutbox, getSettings, Notification, Payout, SongRequest, Subscription, Transaction, TrialClaim, User, type UserDoc } from '../models/index.js';
+import { AuditLog, DJ, Event, EmailOutbox, getSettings, Notification, Payout, Refund, SongRequest, Subscription, Transaction, TrialClaim, User, type UserDoc } from '../models/index.js';
+import { dropConnections } from '../realtime/socket.js';
 import { audit } from '../services/audit.js';
 import { sendMail } from '../services/mailer.js';
+import { dropImages } from '../services/storage.js';
 import { getEntitlement } from '../services/subscriptions.js';
 import { CITIES, LOCALES } from '../utils/constants.js';
 import { pepperHash, randomToken, sha256 } from '../utils/crypto.js';
@@ -139,16 +141,18 @@ export async function reset(req: Request, res: Response) {
   if (!u) throw badRequest('LINK_EXPIRED', 'This link has expired or was already used');
   signIn(res, u as any);
   res.json(await me(u as UserDoc));
+  dropConnections([u._id]);
 }
 export async function changePassword(req: Request, res: Response) {
   const b = parse(z.object({ current: z.string(), password }), req.body);
   const u = await User.findById(req.user!._id).select('+passwordHash').orFail();
-  if (!(await bcrypt.compare(b.current, u.passwordHash ?? DUMMY))) throw badRequest('BAD_CREDENTIALS', 'Current password is incorrect');
+  if (!(await bcrypt.compare(b.current, u.passwordHash ?? DUMMY))) throw badRequest('BAD_PASSWORD', 'Current password is incorrect');
   u.set({ passwordHash: await bcrypt.hash(b.password, 12), tokenVersion: u.tokenVersion! + 1 });
   await u.save();
   signIn(res, u as any);
   await audit(req, 'auth.password_changed');
   res.json({ ok: true });
+  dropConnections([u._id]); // other devices; this browser reconnects with its new cookie
 }
 export async function setLocale(req: Request, res: Response) {
   const { locale } = parse(z.object({ locale: z.enum(LOCALES) }), req.body);
@@ -169,10 +173,12 @@ export async function exportData(req: Request, res: Response) {
 export async function deleteAccount(req: Request, res: Response) {
   const b = parse(z.object({ password: z.string() }), req.body);
   const u = await User.findById(req.user!._id).select('+passwordHash').orFail();
-  if (!(await bcrypt.compare(b.password, u.passwordHash ?? DUMMY))) throw badRequest('BAD_CREDENTIALS', 'Current password is incorrect');
+  if (!(await bcrypt.compare(b.password, u.passwordHash ?? DUMMY))) throw badRequest('BAD_PASSWORD', 'Current password is incorrect');
   const dj = await DJ.findById(u.djId).orFail();
   if (dj.balance!.pending + dj.balance!.available + dj.balance!.reserved !== 0) throw conflict('BALANCE_NOT_EMPTY', 'Withdraw your balance before deleting your account');
   if (await Event.exists({ djId: dj._id, status: 'live' })) throw conflict('EVENT_LIVE', 'End your live event first');
+  const team = await User.find({ djId: dj._id, role: 'team' }, { email: 1 }), people = [u, ...team], ids = people.map((x) => x._id), emails = people.map((x) => x.email);
+  const images = [dj.avatarUrl, dj.logoUrl, ...(await Event.distinct('coverUrl', { djId: dj._id }))];
   await inTransaction(async (s) => {
     const gone = `deleted-${u._id}@deleted.invalid`;
     await User.updateOne({ _id: u._id }, { $set: { email: gone, name: 'Deleted', status: 'deleted' }, $inc: { tokenVersion: 1 }, $unset: { passwordHash: 1 } }, { session: s });
@@ -181,10 +187,18 @@ export async function deleteAccount(req: Request, res: Response) {
     await Event.updateMany({ djId: dj._id }, { $set: { deletedAt: new Date() }, $unset: { coverUrl: 1 } }, { session: s });
     await Subscription.updateOne({ djId: dj._id }, { status: 'expired', canceledAt: new Date() }, { session: s });
     await Notification.deleteMany({ djId: dj._id }, { session: s });
+    await Payout.updateMany({ djId: dj._id }, { $unset: { accountHolder: 1 } }, { session: s });
+    await Refund.updateMany({ initiatedBy: { $in: emails } }, { initiatedBy: 'deleted' }, { session: s });
+    // The log keeps what happened, not who it was.
+    await AuditLog.updateMany({ actorId: { $in: ids } }, { $set: { actorLabel: 'deleted' }, $unset: { 'details.email': 1 } }, { session: s });
+    await AuditLog.updateMany({ targetId: String(dj._id), 'details.stageName': { $exists: true } }, { $unset: { 'details.stageName': 1 } }, { session: s });
+    await EmailOutbox.deleteMany({ to: { $in: emails } }, { session: s });
   });
   await audit(null, 'privacy.account_deleted', { type: 'dj', id: dj._id });
+  await dropImages(...images);
   signOut(res);
   res.json({ ok: true });
+  dropConnections(ids);
 }
 
 /* Demo mode only: routes are not registered otherwise. */

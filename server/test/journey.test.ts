@@ -1,17 +1,21 @@
 /** The complete journey over real HTTP, WebSocket and a real MongoDB replica set. */
+import fs from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import path from 'node:path';
 import mongoose from 'mongoose';
+import sharp from 'sharp';
 import { io as connect } from 'socket.io-client';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { connectDb } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
-import { DJ, EmailOutbox, Event, FinancialLedger, PlatformSettings, SongRequest, Subscription, Transaction, User } from '../src/models/index.js';
+import { AuditLog, DJ, EmailOutbox, Event, FinancialLedger, PlatformSettings, SongRequest, Subscription, Transaction, User } from '../src/models/index.js';
 import { startSocket } from '../src/realtime/socket.js';
 import { resetDemo } from '../src/scripts/demo-data.js';
+import { UPLOAD_DIR } from '../src/services/storage.js';
 import { expireCheckouts, runSubscriptionJobs } from '../src/services/jobs.js';
 import { reconcile } from '../src/services/ledger.js';
 import { releaseDue } from '../src/services/transactions.js';
@@ -313,5 +317,104 @@ describe('access', () => {
     expect((await DJ.findById(djId))!.stageName).toBe('Deleted DJ');
     expect((await a.get('/api/auth/me')).status).toBe(401);
     expect(await reconcile()).toMatchObject({ balanced: true, net: 0 });
+  });
+});
+
+describe('account, team and images', () => {
+  const cookie = (r: { headers: Record<string, any> }) => String(r.headers['set-cookie']?.find((c: string) => c.startsWith('nd_session='))).split(';')[0];
+  const photo = (w = 900, h = 600) => sharp({ create: { width: w, height: h, channels: 3, background: '#8B5CF6' } }).jpeg().withExif({ IFD0: { Copyright: 'secret-place' } }).toBuffer();
+  const upload = (a: Agent, url: string, buf: Buffer, name = 'a.jpg') => a.post(`/api/dj/images/${url}`).set(H).attach('file', buf, name);
+  const onDisk = (url: string) => fs.existsSync(path.join(UPLOAD_DIR, path.basename(url)));
+  async function helperOf(a: Agent) {
+    const email = `helper${++n}@example.com`;
+    expect((await post(a, '/dj/team', { email })).status).toBe(201);
+    const token = new URL((await EmailOutbox.findOne({ to: email }).orFail()).link!).searchParams.get('token');
+    const h = agent(), r = await post(h, '/auth/reset', { token, password: 'helper-pass-1' });
+    expect(r.status).toBe(200);
+    return { h, email, token, id: r.body.user.id as string, cookie: cookie(r) };
+  }
+  const listen = async (c: string) => {
+    const s = connect(base, { transports: ['websocket'], reconnection: false, extraHeaders: { cookie: c } }), got: [string, any][] = [];
+    s.onAny((e, d) => got.push([e, d]));
+    await new Promise((r) => s.on('connect', () => r(0)));
+    await new Promise((r) => setTimeout(r, 150));
+    return { s, got };
+  };
+
+  it('changes the password, ends other sessions and keeps this one', async () => {
+    const { a } = await newDj(), mail = `tester${n}@example.com`, other = agent();
+    const signedIn = await post(other, '/auth/login', { email: mail, password: 'correct-horse' });
+    const live = await listen(cookie(signedIn));
+    expect((await post(a, '/auth/password', { current: 'nope-nope', password: 'brand-new-pass' })).body.error.code).toBe('BAD_PASSWORD');
+    expect((await post(a, '/auth/password', { current: 'correct-horse', password: 'short' })).status).toBe(400);
+    expect((await post(a, '/auth/password', { current: 'correct-horse', password: 'brand-new-pass' })).status).toBe(200);
+    expect((await a.get('/api/auth/me')).status).toBe(200);
+    expect((await other.get('/api/auth/me')).status).toBe(401);
+    await expect.poll(() => live.s.connected).toBe(false);
+    expect((await post(agent(), '/auth/login', { email: mail, password: 'correct-horse' })).status).toBe(401);
+    expect((await post(agent(), '/auth/login', { email: mail, password: 'brand-new-pass' })).status).toBe(200);
+  });
+
+  it('lets the team run the night without seeing earnings', async () => {
+    const { a } = await newDj('elite'), ev = await liveEvent(a), { h, token, id, cookie: c } = await helperOf(a), live = await listen(c);
+    expect((await post(agent(), '/auth/reset', { token, password: 'again-again' })).body.error.code).toBe('LINK_EXPIRED');
+    const g = await guest(ev.slug), t = await post(g, `/public/events/${ev.slug}/tips`, { amount: 5000, idempotencyKey: idem() });
+    expect(await pay(g, t.body.transactionId)).toBe('paid');
+    await expect.poll(() => live.got.filter(([e]) => e === 'dj:state' || e === 'tip').length).toBeGreaterThan(1);
+    const answers = [await h.get('/api/dj/live'), await h.get('/api/dj/events'), await h.get(`/api/dj/events/${ev.id}`)];
+    for (const r of answers) { expect(r.status).toBe(200); expect(JSON.stringify(r.body)).not.toMatch(/"(net|gross)"/); }
+    expect(JSON.stringify(live.got)).not.toMatch(/"(net|gross)"/);
+    expect(live.got.some(([e]) => e === 'notification')).toBe(false);
+    expect((await h.get('/api/dj/notifications')).body.error.code).toBe('OWNER_ONLY');
+    expect((await a.get('/api/dj/live')).body.live.state.stats.net).toBeGreaterThan(0);
+    expect((await upload(h, 'avatar', await photo())).body.error.code).toBe('OWNER_ONLY');
+    expect((await upload(h, `cover?eventId=${ev.id}`, await photo())).status).toBe(200);
+    // Removing a teammate cuts access and live updates at once.
+    expect((await a.delete(`/api/dj/team/${id}`).set(H)).status).toBe(200);
+    await expect.poll(() => live.s.connected).toBe(false);
+    expect((await h.get('/api/dj/live')).status).toBe(401);
+  });
+
+  it('limits the team to the plan', async () => {
+    const { a, djId } = await newDj('elite'), { h } = await helperOf(a);
+    expect((await post(a, '/dj/team', { email: `tester${n - 1}@example.com` })).body.error.code).toBe('EMAIL_TAKEN');
+    const { max } = (await a.get('/api/dj/team')).body;
+    for (let i = 1; i < max; i++) await post(a, '/dj/team', { email: `seat${i}@example.com` });
+    expect((await post(a, '/dj/team', { email: 'onemore@example.com' })).body.error.code).toBe('TEAM_FULL');
+    await Subscription.updateOne({ djId }, { planCode: 'starter' });
+    expect((await h.get('/api/dj/live')).body.error.code).toBe('PLAN_UPGRADE');
+    expect((await a.get('/api/dj/live')).status).toBe(200);
+  });
+
+  it('checks, cleans and replaces images', async () => {
+    const { a } = await newDj('elite'), ev = await liveEvent(a);
+    expect((await upload(a, 'avatar', Buffer.from('<svg onload="x()"/>'), 'a.png')).body.error.code).toBe('BAD_IMAGE');
+    expect((await upload(a, 'avatar', Buffer.alloc(6 * 1024 * 1024))).body.error.code).toBe('FILE_TOO_LARGE');
+    expect((await a.post('/api/dj/images/avatar').set(H).attach('other', await photo(), 'a.jpg')).status).toBe(400);
+    const one = (await upload(a, 'avatar', await photo())).body.url as string;
+    const file = await sharp(path.join(UPLOAD_DIR, path.basename(one))).metadata();
+    expect(file).toMatchObject({ format: 'webp', width: 512, height: 512 }); expect(file.exif).toBeUndefined();
+    const two = (await upload(a, 'avatar', await photo())).body.url as string;
+    await expect.poll(() => onDisk(one)).toBe(false); expect(onDisk(two)).toBe(true);
+    // A copied event shares its cover: replacing one must not break the other.
+    const cover = (await upload(a, `cover?eventId=${ev.id}`, await photo(2000, 1200))).body.url as string;
+    const copy = (await post(a, `/dj/events/${ev.id}/duplicate`)).body;
+    expect(copy.coverUrl).toBe(cover);
+    await upload(a, `cover?eventId=${ev.id}`, await photo()); await new Promise((r) => setTimeout(r, 200));
+    expect(onDisk(cover)).toBe(true);
+    const last = (await upload(a, `cover?eventId=${copy.id}`, await photo())).body.url as string;
+    await expect.poll(() => onDisk(cover)).toBe(false); expect(onDisk(last)).toBe(true);
+  });
+
+  it('erases personal data when an account is deleted', async () => {
+    const { a, djId } = await newDj('elite'), mail = `tester${n}@example.com`, { h, email } = await helperOf(a);
+    const avatar = (await upload(a, 'avatar', await photo())).body.url as string;
+    expect((await a.delete('/api/dj/account').set(H).send({ password: 'wrong' })).body.error.code).toBe('BAD_PASSWORD');
+    expect((await a.delete('/api/dj/account').set(H).send({ password: 'correct-horse' })).status).toBe(200);
+    expect((await h.get('/api/dj/live')).status).toBe(401);
+    await expect.poll(() => onDisk(avatar)).toBe(false);
+    const left = JSON.stringify([await AuditLog.find().lean(), await EmailOutbox.find().lean(), await User.find().lean(), await DJ.findById(djId).lean()]);
+    expect(left).not.toContain(`"${mail}"`); expect(left).not.toContain(email);
+    expect((await post(agent(), '/auth/login', { email: mail, password: 'correct-horse' })).status).toBe(401);
   });
 });

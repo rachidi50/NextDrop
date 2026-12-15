@@ -66,8 +66,8 @@ const d = Router();
 d.use(requireUser, requireDj);
 d.get('/overview', requireOwner, dj.overview);
 d.get('/analytics', requireOwner, dj.analytics);
-d.get('/notifications', dj.notifications);
-d.post('/notifications/read', dj.readNotifications);
+d.get('/notifications', requireOwner, dj.notifications);
+d.post('/notifications/read', requireOwner, dj.readNotifications);
 d.get('/events', dj.listEvents);
 d.post('/events', dj.createEvent);
 d.get('/events/:id', dj.getEvent);
@@ -107,7 +107,7 @@ d.get('/team', requireOwner, dj.team);
 d.post('/team', requireOwner, dj.invite);
 d.delete('/team/:uid', requireOwner, dj.removeMember);
 d.get('/export', requireOwner, auth.exportData);
-d.delete('/account', requireOwner, auth.deleteAccount);
+d.delete('/account', requireOwner, authLimiter, auth.deleteAccount);
 api.use('/dj', d);
 
 /* Administrator */

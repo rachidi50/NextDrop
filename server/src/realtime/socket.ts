@@ -4,7 +4,7 @@ import { env } from '../config/env.js';
 import { Event, GuestSession, SongRequest } from '../models/index.js';
 import { GUEST_COOKIE, SESSION_COOKIE, userFromToken } from '../middleware/index.js';
 import { sha256 } from '../utils/crypto.js';
-import { liveState, djState } from '../services/views.js';
+import { liveState, djState, withoutMoney } from '../services/views.js';
 
 let io: Server | undefined;
 const presence = new Map<string, Map<string, number>>(); // eventId -> guestId -> open tabs
@@ -19,7 +19,10 @@ export function startSocket(http: HttpServer) {
     let joined: { eventId: string; guestId: string } | null = null;
 
     // DJ dashboard
-    void userFromToken(jar[SESSION_COOKIE]).then((u) => { if (u?.djId) void socket.join(`dj:${u.djId}`); });
+    void userFromToken(jar[SESSION_COOKIE]).then((u) => { 
+      if (!u?.djId || !socket.connected) return;
+      void socket.join([`dj:${u.djId}`, `${u.role === 'dj' ? 'owner' : 'team'}:${u.djId}`, `user:${u._id}`]);
+    });
 
     // Guests and venue screens
     socket.on('event:join', async (slug: unknown, ack?: (v: unknown) => void) => {
@@ -72,8 +75,14 @@ export function publishQueue(eventId: string) {
     if (!event) return;
     const requests = await SongRequest.find({ eventId, open: true });
     io!.to(`event:${eventId}`).emit('state', liveState(event as any, requests as any));
-    io!.to(`dj:${event.djId}`).emit('dj:state', djState(event as any, requests as any, activeGuests(eventId)));
+    const state = djState(event as any, requests as any, activeGuests(eventId));
+    io!.to(`owner:${event.djId}`).emit('dj:state', state);
+    io!.to(`team:${event.djId}`).emit('dj:state', { ...state, stats: withoutMoney(state.stats) });
   });
 }
 export const emitToDj = (djId: string, name: string, data: unknown) => void io?.to(`dj:${djId}`).emit(name, data);
+/** For what only the account owner may see: earnings, withdrawals, subscription. */
+export const emitToOwner = (djId: string, name: string, data: unknown) => void io?.to(`owner:${djId}`).emit(name, data);
+/** Closes live connections after a password change or a removal. Browsers that are still signed in reconnect by themselves. */
+export const dropConnections = (userIds: unknown[]) => void (userIds.length && io?.in(userIds.map((i) => `user:${i}`)).disconnectSockets(true));
 export const emitToGuests = (ids: string[], name: string, data: unknown) => void (ids.length && io?.to(ids.map((i) => `guest:${i}`)).emit(name, data));

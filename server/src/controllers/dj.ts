@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { parse, zId, zPage } from '../middleware/index.js';
 import { DJ, Event, getSettings, GuestSession, Notification, Payout, SongRequest, Subscription, SubscriptionPlan, Transaction, User, type EventDoc, type RequestDoc } from '../models/index.js';
-import { activeGuests, publishQueue } from '../realtime/socket.js';
+import { activeGuests, dropConnections, publishQueue } from '../realtime/socket.js';
 import { dailySeries, djAnalytics, djOverview, totals, type Range } from '../services/analytics.js';
 import { audit } from '../services/audit.js';
 import { sendMail } from '../services/mailer.js';
@@ -12,10 +12,10 @@ import { assertScannable, eventUrl, qrPng, qrSvg, STANDARD, type QrStyle } from 
 import { songKey } from '../services/queue.js';
 import { toCsv, toPdf, type Report } from '../services/reports.js';
 import { pin, setStatus } from '../services/requests.js';
-import { saveImage, type ImageKind } from '../services/storage.js';
+import { dropImages, saveImage, type ImageKind } from '../services/storage.js';
 import { assertEventQuota, assertFeature, eventsThisMonth, getEntitlement, quote, requireActive, type Entitlement } from '../services/subscriptions.js';
 import { endEvent, refundRequestTips, startSubscription } from '../services/transactions.js';
-import { djState } from '../services/views.js';
+import { djState, withoutMoney } from '../services/views.js';
 import { CITIES, LOCALES, PLAN_CODES, REFUND_POLICIES, REQUEST_STATUSES } from '../utils/constants.js';
 import { encrypt, randomToken, sha256, shortId } from '../utils/crypto.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
@@ -75,13 +75,16 @@ const dates = (b: { startsAt?: string; endsAt?: string }) => {
   if (startsAt && endsAt && endsAt <= startsAt) throw badRequest('BAD_DATES', 'The end must be after the start');
   return { startsAt, endsAt };
 };
-const withUrl = (e: any) => ({ ...(e.toObject?.() ?? e), id: String(e._id), url: eventUrl(e.slug) });
+const withUrl = (req: Request, e: any) => {
+  const o = e.toObject?.() ?? e;
+  return { ...o, stats: req.user!.role === 'team' ? withoutMoney(o.stats) : o.stats, id: String(e._id), url: eventUrl(e.slug) };
+};
 
 export async function listEvents(req: Request, res: Response) {
   const [items, ent, used] = await Promise.all([Event.find({ djId: req.dj!._id, deletedAt: null }).sort({ startsAt: -1 }).limit(200), getEntitlement(req.dj!._id), eventsThisMonth(req.dj!._id)]);
-  res.json({ items: items.map(withUrl), quota: { used, max: ent.plan.limits?.eventsPerMonth ?? null } });
+  res.json({ items: items.map((e) => withUrl(req, e)), quota: { used, max: ent.plan.limits?.eventsPerMonth ?? null } });
 }
-export const getEvent = async (req: Request, res: Response) => res.json(withUrl(await ownEvent(req)));
+export const getEvent = async (req: Request, res: Response) => res.json(withUrl(req, await ownEvent(req)));
 
 async function insertEvent(req: Request, data: Record<string, unknown>) {
   const ent = await requireActive(req.dj!._id);
@@ -92,13 +95,13 @@ async function insertEvent(req: Request, data: Record<string, unknown>) {
 }
 export async function createEvent(req: Request, res: Response) {
   const b = parse(eventBody, req.body);
-  res.status(201).json(withUrl(await insertEvent(req, { ...b, ...dates(b) })));
+  res.status(201).json(withUrl(req, await insertEvent(req, { ...b, ...dates(b) })));
 }
 export async function duplicateEvent(req: Request, res: Response) {
   const e = await ownEvent(req);
   const b = parse(z.object({ startsAt: local.optional() }), req.body ?? {});
   const o = e.toObject() as any;
-  res.status(201).json(withUrl(await insertEvent(req, { name: e.name, venue: e.venue, city: e.city, coverUrl: e.coverUrl, settings: { ...o.settings, requestsPaused: false }, qrStyle: o.qrStyle, theme: o.theme, startsAt: b.startsAt ? zonedToUtc(b.startsAt) : new Date(Math.max(+e.startsAt + days(7), Date.now() + days(1))) })));
+  res.status(201).json(withUrl(req, await insertEvent(req, { name: e.name, venue: e.venue, city: e.city, coverUrl: e.coverUrl, settings: { ...o.settings, requestsPaused: false }, qrStyle: o.qrStyle, theme: o.theme, startsAt: b.startsAt ? zonedToUtc(b.startsAt) : new Date(Math.max(+e.startsAt + days(7), Date.now() + days(1))) })));
 }
 export async function updateEvent(req: Request, res: Response) {
   const e = await ownEvent(req);
@@ -107,7 +110,7 @@ export async function updateEvent(req: Request, res: Response) {
   const d = dates(b);
   e.set({ ...b, startsAt: d.startsAt ?? e.startsAt, endsAt: b.endsAt === '' ? undefined : d.endsAt ?? e.endsAt });
   await e.save();
-  res.json(withUrl(e));
+  res.json(withUrl(req, e));
 }
 export async function removeEvent(req: Request, res: Response) {
   const e = await ownEvent(req);
@@ -132,29 +135,34 @@ export async function startEvent(req: Request, res: Response) {
   }
   await audit(req, 'event.started', { type: 'event', id: e._id });
   publishQueue(String(e._id));
-  res.json(withUrl(e));
+  res.json(withUrl(req, e));
 }
 export async function finishEvent(req: Request, res: Response) {
   const e = await ownEvent(req);
   const out = await endEvent(e, req.user!.email);
   await audit(req, 'event.ended', { type: 'event', id: e._id }, out);
-  res.json({ ...withUrl(await ownEvent(req)), ...out });
+  res.json({ ...withUrl(req, await ownEvent(req)), ...out });
 }
 export async function uploadImage(req: Request, res: Response) {
   const kind = parse(z.enum(['avatar', 'logo', 'cover']), req.params.kind) as ImageKind;
   if (!req.file) throw badRequest('BAD_IMAGE', 'Choose an image');
+  if (kind !== 'cover' && req.user!.role !== 'dj') throw forbidden('OWNER_ONLY', 'Only the account owner can do this');
   const ent = await getEntitlement(req.dj!._id);
   if (kind === 'logo') assertFeature(ent, 'branding');
   if (kind === 'cover') {
     assertFeature(ent, 'covers');
     const id = parse(zId, req.query.eventId);
-    if (!(await Event.exists({ _id: id, djId: req.dj!._id }))) throw notFound('Event');
+    const mine = { _id: id, djId: req.dj!._id, deletedAt: null };
+    if (!(await Event.exists(mine))) throw notFound('Event');
     const url = await saveImage(req.file.buffer, kind);
-    await Event.updateOne({ _id: id }, { coverUrl: url });
+    const before = await Event.findOneAndUpdate(mine, { coverUrl: url });
+    await dropImages(before?.coverUrl);
     return void res.json({ url });
   }
   const url = await saveImage(req.file.buffer, kind);
-  await DJ.updateOne({ _id: req.dj!._id }, { [kind === 'avatar' ? 'avatarUrl' : 'logoUrl']: url });
+  const field = kind === 'avatar' ? 'avatarUrl' : 'logoUrl';
+  const before = await DJ.findOneAndUpdate({ _id: req.dj!._id }, { [field]: url });
+  await dropImages(before?.[field]);
   res.json({ url });
 }
 
@@ -203,7 +211,8 @@ export async function liveSession(req: Request, res: Response) {
   const e = (await Event.findOne({ djId: req.dj!._id, status: 'live' })) as EventDoc | null;
   if (!e) return void res.json({ live: null });
   const rs = (await SongRequest.find({ eventId: e._id, open: true })) as RequestDoc[];
-  res.json({ live: { event: withUrl(e), state: djState(e, rs, activeGuests(String(e._id))) } });
+  const event = withUrl(req, e);
+  res.json({ live: { event, state: { ...djState(e, rs, activeGuests(String(e._id))), stats: event.stats } } });
 }
 const settingsBody = z.object({
   requestsPaused: z.boolean(), freeRequests: z.boolean(), minTip: z.number().int(), blockExplicit: z.boolean(), showTipTotals: z.boolean(), allowDedications: z.boolean(),
@@ -420,7 +429,9 @@ export async function invite(req: Request, res: Response) {
   res.status(201).json({ ok: true });
 }
 export async function removeMember(req: Request, res: Response) {
-  await User.deleteOne({ _id: parse(zId, req.params.uid), djId: req.dj!._id, role: 'team' });
+  const id = parse(zId, req.params.uid);
+  const { deletedCount } = await User.deleteOne({ _id: id, djId: req.dj!._id, role: 'team' });
+  if (deletedCount) dropConnections([id]);
   await audit(req, 'team.removed');
   res.json({ ok: true });
 }

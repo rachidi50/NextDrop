@@ -16,7 +16,7 @@ import { getSocket } from '@/lib/socket';
 import { useApp } from '@/lib/store';
 
 interface Req { id: string; track: { title: string; artist: string; artwork?: string; explicit?: boolean }; status: string; votes: number; nickname?: string; tipTotal: number; tipCount: number; notes: { nickname?: string; message: string; amount: number }[]; guests: number; pinned: boolean; createdAt: string; position: number }
-interface DjState { eventId: string; status: string; settings: any; stats: { net: number; gross: number; tips: number; requests: number }; guests: number; playing: Req | null; queue: Req[] }
+interface DjState { eventId: string; status: string; settings: any; stats: { net?: number; gross?: number; tips: number; requests: number }; guests: number; playing: Req | null; queue: Req[] }
 type Act = 'accepted' | 'up_next' | 'playing' | 'played' | 'declined';
 
 export default function Live() {
@@ -84,7 +84,7 @@ function Console({ event, initial, onEnd, refresh }: { event: any; initial: DjSt
       {!online && <div role="alert" className="-mx-4 bg-warn px-4 py-2 text-center font-semibold text-ink sm:-mx-8">{t('v.offline')}</div>}
       <header className="flex flex-wrap items-center gap-x-8 gap-y-4 py-5">
         <div className="min-w-0"><div className="flex items-center gap-3"><LiveTag /><h1 className="truncate text-2xl">{event.name}</h1></div><p className="mt-1 text-mute">{event.venue}, {event.city}</p></div>
-        <div className="ms-auto flex items-center gap-8"><p className="flex items-center gap-2 text-2xl font-bold" aria-label={t('m.guests')} title={t('m.guests')}><Users className="size-6 text-dim" /><span className="num">{num(s.guests)}</span></p><div className="text-end"><p className="text-sm text-dim">{t('v.earned')}</p><Count value={s.stats.net} format={dh} className="text-4xl font-bold text-ok" /></div></div>
+        <div className="ms-auto flex items-center gap-8"><p className="flex items-center gap-2 text-2xl font-bold" aria-label={t('m.guests')} title={t('m.guests')}><Users className="size-6 text-dim" /><span className="num">{num(s.guests)}</span></p>{s.stats.net != null && <div className="text-end"><p className="text-sm text-dim">{t('v.earned')}</p><Count value={s.stats.net} format={dh} className="text-4xl font-bold text-ok" /></div>}</div>
       </header>
 
       <section aria-label={t('st.playing')} className="flex flex-wrap items-center gap-4 border-y border-white/15 py-4">
@@ -105,7 +105,7 @@ function Console({ event, initial, onEnd, refresh }: { event: any; initial: DjSt
 
       <Modal open={panel === 'controls'} onClose={() => setPanel(null)} title={t('v.controls')}><EventSettings value={s.settings} policyLocked={s.stats.tips > 0} onSave={setting} /></Modal>
       <Modal open={panel === 'keys'} onClose={() => setPanel(null)} title={t('v.keys')}><dl className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-3">{[['↑ ↓', 'v.k.move'], ['A', 'v.accept'], ['N', 'v.next'], ['P', 'v.play'], ['D', 'v.played'], ['X', 'v.decline'], ['Space', 'v.k.pause'], ['/', 'v.k.search'], ['F', 'v.k.full']].map(([k, l]) => <div key={k} className="contents"><dt><kbd className="num inline-grid h-9 min-w-9 place-items-center rounded-lg border border-white/25 px-2.5 font-bold">{k}</kbd></dt><dd>{t(l)}</dd></div>)}</dl></Modal>
-      <Confirm open={panel === 'end'} onClose={() => setPanel(null)} danger title={t('v.endT')} yes={t('v.end')} body={<><p>{t('v.endD')}</p>{s.settings.refundPolicy === 'not_played' && <p className="mt-2">{t('v.endRefund')}</p>}</>} onYes={() => run(async () => { const r = await post(`${url}/end`); if (document.fullscreenElement) await document.exitFullscreen(); toast(t('v.ended', { net: dh(r.stats.net) })); onEnd(); })} />
+      <Confirm open={panel === 'end'} onClose={() => setPanel(null)} danger title={t('v.endT')} yes={t('v.end')} body={<><p>{t('v.endD')}</p>{s.settings.refundPolicy === 'not_played' && <p className="mt-2">{t('v.endRefund')}</p>}</>} onYes={() => run(async () => { const r = await post(`${url}/end`); if (document.fullscreenElement) await document.exitFullscreen(); toast(r.stats.net != null ? t('v.ended', { net: dh(r.stats.net) }) : t('v.endedTeam')); onEnd(); })} />
     </div>
   );
 }

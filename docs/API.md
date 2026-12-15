@@ -35,7 +35,7 @@ Routes marked * are for the account owner, not team members.
 | `POST /events/:id/requests/:rid/action` | Accept, up next, play, played, decline. Also `pin`, `block`, `blacklist` |
 | `GET /events/:id/qr.png`, `qr.svg`, `PUT /events/:id/qr` | QR code. Styling: Pro and above |
 | `PUT /events/:id/theme` | Guest page theme. Elite |
-| `GET /requests`, `/notifications` | History, notifications |
+| `GET /requests`, `/notifications`* | History, notifications |
 | `GET /overview`*, `/analytics`*, `/earnings`*, `/transactions`* | Figures |
 | `GET /reports.csv`*, `/reports.pdf`* | Exports. Elite |
 | `GET, POST /withdrawals`*, `PUT /payout-account`* | Withdrawals |

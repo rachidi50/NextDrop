@@ -152,7 +152,8 @@ async function confirm(tx: TransactionDoc, ev: PaymentEvent) {
   if (tip!.track && !request) return void (await refundTransaction(t, 'event_ended', 'system'));
   publishQueue(String(event!._id));
   const payload = { amount: t.amount, net: t.net, nickname: tip!.nickname, message: tip!.message, title: request?.track?.title, eventId: String(event!._id) };
-  emitToDj(String(t.djId), 'tip', payload);
+  const { net: _net, ...visible } = payload;
+  emitToDj(String(t.djId), 'tip', visible); // teammates receive this too
   emitToGuests([String(tip!.guestId)], 'tip:confirmed', { transactionId: t.publicId, requestId: request ? String(request._id) : null, position: request ? await positionOf(event!._id, request._id) : null });
   await notify(t.djId, 'tip', payload);
 }

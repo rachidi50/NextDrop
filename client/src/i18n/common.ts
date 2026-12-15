@@ -61,6 +61,7 @@ export const common: Strings = {
   'err.BAD_CREDENTIALS': ['E-mail ou mot de passe incorrect.', 'Email or password is incorrect.', 'البريد أو كلمة المرور غير صحيحة.', 'الإيميل ولا كلمة السر غالطة.'],
   'err.LOCKED': ['Trop de tentatives. Réessayez dans 15 minutes.', 'Too many attempts. Try again in 15 minutes.', 'محاولات كثيرة. أعد المحاولة بعد 15 دقيقة.', 'بزاف ديال المحاولات. عاود من بعد 15 دقيقة.'],
   'err.ACCOUNT_SUSPENDED': ['Ce compte est suspendu. Contactez le support.', 'This account is suspended. Contact support.', 'هذا الحساب موقوف. تواصل مع الدعم.', 'هاد الحساب موقوف. تواصل مع السيبور.'],
+  'err.BAD_PASSWORD': ['Le mot de passe actuel est incorrect.', 'Your current password is incorrect.', 'كلمة المرور الحالية غير صحيحة.', 'كلمة السر ديال دابا غالطة.'],
   'err.EMAIL_TAKEN': ['Un compte utilise déjà cet e-mail.', 'An account already uses this email.', 'يوجد حساب بهذا البريد.', 'كاين حساب بهاد الإيميل.'],
   'err.BAD_PHONE': ['Entrez un numéro valide, par exemple 06 12 34 56 78.', 'Enter a valid number, for example 06 12 34 56 78.', 'أدخل رقماً صحيحاً، مثل 78 56 34 12 06.', 'دخل نمرة صحيحة، بحال 78 56 34 12 06.'],
   'err.DISPOSABLE_EMAIL': ['Utilisez une adresse e-mail permanente.', 'Use a permanent email address.', 'استخدم بريداً دائماً.', 'خدم إيميل ديالك بصح.'],

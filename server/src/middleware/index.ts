@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import { z, ZodError } from 'zod';
 import { env } from '../config/env.js';
 import { DJ, User, type DJDoc, type UserDoc } from '../models/index.js';
+import { getEntitlement } from '../services/subscriptions.js';
 import { AppError, forbidden } from '../utils/errors.js';
 
 declare global {
@@ -53,6 +54,8 @@ export async function requireDj(req: Request, _res: Response, next: NextFunction
   const dj = await DJ.findById(req.user.djId);
   if (!dj || dj.status === 'deleted') throw forbidden();
   if (dj.status === 'suspended' && req.method !== 'GET') throw forbidden('ACCOUNT_SUSPENDED', 'This account is suspended');
+  // Teammates come with the plan: after a downgrade only the owner keeps access.
+  if (req.user.role === 'team' && !(await getEntitlement(dj._id)).plan.limits?.teamMembers) throw new AppError(403, 'PLAN_UPGRADE', 'Your plan does not include this feature', { feature: 'team' });
   req.dj = dj as DJDoc;
   next();
 }
@@ -90,6 +93,7 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
   if (err instanceof mongoose.Error.ValidationError || err instanceof mongoose.Error.CastError)
     return void res.status(400).json({ error: { code: 'VALIDATION', message: 'Invalid data' } });
   if (err?.code === 'LIMIT_FILE_SIZE') return void res.status(413).json({ error: { code: 'FILE_TOO_LARGE', message: 'The image must be under 5 MB' } });
+  if (err?.name === 'MulterError') return void res.status(400).json({ error: { code: 'BAD_IMAGE', message: 'Choose an image' } });
   if (err?.type === 'entity.too.large' || err?.type === 'entity.parse.failed') return void res.status(400).json({ error: { code: 'VALIDATION', message: 'Invalid data' } });
   console.error(err);
   res.status(500).json({ error: { code: 'INTERNAL', message: 'Something went wrong on our side' } });

@@ -46,9 +46,10 @@ Requests for the same song are merged, even with different spelling.
 
 ## Security
 
-- Sessions are signed JWTs in `httpOnly`, `SameSite=Lax` cookies (`Secure` in production). Changing a password or suspending an account ends existing sessions.
+- Sessions are signed JWTs in `httpOnly`, `SameSite=Lax` cookies (`Secure` in production). Changing a password ends every other session and its live connection. Removing a team member cuts their access at once. A suspended account can still read its data but cannot change anything.
 - Changes need a custom request header, which other sites cannot send.
-- Roles are checked on the server: guest, team member, DJ owner, administrator. Team members cannot see money.
+- Roles are checked on the server: guest, team member, DJ owner, administrator. Team members see what each song was tipped, which sets the queue order, but never earnings, withdrawals or notifications; their access stops if the plan no longer includes a team.
 - Bank account numbers are encrypted (AES-256-GCM key from `ENCRYPTION_KEY`); screens show the last four digits. Card data is never received.
-- Strict content security policy, rate limits, re-encoded image uploads, audit log.
+- Strict content security policy, rate limits, re-encoded image uploads, audit log. Replaced images are deleted once no event uses them.
+- Deleting an account erases the person's name, email, phone, images, team and emails, also in the log. Amounts stay, without identity.
 - Production refuses to start with missing or short secrets, or with demo mode on unless `ALLOW_DEMO_IN_PRODUCTION=true`.

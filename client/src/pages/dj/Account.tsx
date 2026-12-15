@@ -9,6 +9,7 @@ import { Avatar, Button, Field, Locked, Modal, PageHead, Panel, Select, Status, 
 import { download, post, send, uploadFile } from '@/lib/api';
 import { CITIES } from '@/lib/cities';
 import { useAction, useLoad, useTitle } from '@/lib/hooks';
+import { resetSocket } from '@/lib/socket';
 import { useApp } from '@/lib/store';
 
 addStrings(account);
@@ -25,7 +26,7 @@ export function Profile() {
     {f.socials ? <Panel title={t('f.socials')}><div className="grid grid-cols-1 gap-5 sm:grid-cols-2" dir="ltr">{['instagram', 'tiktok', 'soundcloud', 'youtube'].map((k) => <Field key={k} label={{ instagram: 'Instagram', tiktok: 'TikTok', soundcloud: 'SoundCloud', youtube: 'YouTube' }[k]!} name={k} placeholder="@" defaultValue={dj.socials?.[k]} maxLength={60} />)}<Field label={t('f.web')} name="website" type="url" placeholder="https://" defaultValue={dj.socials?.website} /></div></Panel> : <Locked text={t('f.socialsLocked')} cta={t('q.upgrade')} />}<Button type="submit" busy={!!busy}>{t('a.save')}</Button></form></>;
 }
 export function Settings() {
-  const { t } = useTranslation(), { me, loadMe, setMe } = useApp(), dj = me!.dj!, f = me!.plan!.features, { busy, run } = useAction(), [artist, setArtist] = useState(''), [del, setDel] = useState(false), nav = useNavigate();
+  const { t } = useTranslation(), { me, loadMe, setMe, toast } = useApp(), dj = me!.dj!, f = me!.plan!.features, { busy, run } = useAction(), [artist, setArtist] = useState(''), [del, setDel] = useState(false), nav = useNavigate();
   useTitle(t('n.settings'));
   const black = (b: object) => run(async () => { await post('/dj/blacklist', b); await loadMe(); });
   const chip = (label: string, rm: object) => <li key={label} className="flex items-center gap-1 rounded-full bg-coal-2 py-1 pe-1 ps-4">{label}<button type="button" aria-label={`${t('a.remove')} ${label}`} onClick={() => black(rm)} className="grid size-9 place-items-center rounded-full text-mute hover:text-white"><X className="size-4" /></button></li>;
@@ -35,7 +36,7 @@ export function Settings() {
     <Team />
     <Panel title={t('h.pass')}><form className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget; void run(async () => { await post('/auth/password', Object.fromEntries(new FormData(form))); form.reset(); }, { key: 'pw', ok: t('a.saved') }); }}><Field label={t('h.cur')} name="current" type="password" autoComplete="current-password" required dir="ltr" /><Field label={t('h.newp')} name="password" type="password" autoComplete="new-password" minLength={8} maxLength={72} required dir="ltr" /><div><Button type="submit" variant="ghost" busy={busy === 'pw'}>{t('a.save')}</Button></div></form></Panel>
     <Panel title={t('h.data')}><div className="flex flex-wrap gap-3"><Button variant="ghost" busy={busy === 'ex'} onClick={() => run(() => download('/dj/export'), { key: 'ex' })}>{t('h.export')}</Button><Button variant="danger" onClick={() => setDel(true)}>{t('h.delete')}</Button></div></Panel>
-    <Modal open={del} onClose={() => setDel(false)} title={t('h.delete')}><form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const b = Object.fromEntries(new FormData(e.currentTarget)); void run(async () => { await send('DELETE', '/dj/account', b); setMe(null); nav('/'); }); }}><p className="text-mute">{t('h.deleteD')}</p><Field label={t('h.cur')} name="password" type="password" autoComplete="current-password" required dir="ltr" /><div className="flex justify-end gap-3"><Button variant="quiet" onClick={() => setDel(false)}>{t('a.cancel')}</Button><Button type="submit" variant="danger">{t('h.delete')}</Button></div></form></Modal></div></>;
+    <Modal open={del} onClose={() => setDel(false)} title={t('h.delete')}><form className="space-y-5" onSubmit={(e) => { e.preventDefault(); const b = Object.fromEntries(new FormData(e.currentTarget)); void run(async () => { await send('DELETE', '/dj/account', b); resetSocket(); setMe(null); toast(t('h.deleted')); setTimeout(() => nav('/')); /* after the sign-in redirect */ }); }}><p className="text-mute">{t('h.deleteD')}</p><Field label={t('h.cur')} name="password" type="password" autoComplete="current-password" required dir="ltr" /><div className="flex justify-end gap-3"><Button variant="quiet" onClick={() => setDel(false)}>{t('a.cancel')}</Button><Button type="submit" variant="danger">{t('h.delete')}</Button></div></form></Modal></div></>;
 }
 function Team() {
   const { t } = useTranslation(), allowed = !!useApp((s) => s.me!.plan!.limits.teamMembers), { data, reload } = useLoad('/dj/team'), { busy, run } = useAction(), [email, setEmail] = useState('');

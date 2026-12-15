@@ -16,6 +16,8 @@ export function liveState(e: EventDoc, rs: RequestDoc[]) {
   };
 }
 
+/** Teammates run the night but never see earnings. */
+export function withoutMoney(stats: any) { const { net: _n, gross: _g, ...rest } = stats ?? {}; return rest; }
 export function djState(e: EventDoc, rs: RequestDoc[], guests: number) {
   const { playing, queue } = split(rs);
   const map = (r: RequestDoc, i: number) => ({
