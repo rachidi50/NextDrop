@@ -1,0 +1,8 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "NextDrop: dev", "type": "npm", "script": "dev", "isBackground": true, "problemMatcher": [], "group": { "kind": "build", "isDefault": true } },
+    { "label": "NextDrop: reset demo data", "type": "npm", "script": "seed", "problemMatcher": [] },
+    { "label": "NextDrop: tests", "type": "npm", "script": "test", "problemMatcher": [] }
+  ]
+}

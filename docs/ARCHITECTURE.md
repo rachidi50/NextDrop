@@ -1,0 +1,54 @@
+# Architecture
+
+```
+Guest phone ─┐
+DJ console  ─┼─ HTTPS + Socket.io ─ Express API ─ MongoDB (replica set)
+Admin       ─┘                          │
+                                        ├─ Payment provider (interface; demo adapter only)
+                                        ├─ Music search (Deezer, offline catalogue as fallback)
+                                        └─ Email, image storage (optional)
+```
+
+In production one Node process serves the API, the sockets and the built web app.
+
+## Where things are
+
+| Path | Role |
+|---|---|
+| `server/src/routes/index.ts` | Every route and its guard |
+| `server/src/controllers/` | Validation (zod) and responses |
+| `server/src/services/` | Business rules: `commission`, `queue`, `transactions`, `ledger`, `payouts`, `subscriptions` |
+| `server/src/models/` | Mongoose schemas |
+| `server/src/realtime/socket.ts` | Live updates |
+| `client/src/pages/` | `public`, `guest`, `dj`, `admin` |
+| `client/src/i18n/` | Each key holds `[French, English, Arabic, Darija]` |
+| `client/scripts/prerender.mjs` | Static public pages, sitemap, `llms.txt`, share image |
+
+## Money
+
+- Amounts are integer centimes and commissions are basis points. No floating-point money.
+- The browser sends only a tip amount, checked against the allowed range. Price, commission and balances come from the server.
+- Each transaction stores its own copy of the plan, rate, commission, fee and net. Changing a plan later never changes past tips.
+- A tip counts only after a signed payment notification with the expected amount. Repeated notifications are ignored.
+- Every movement is a set of ledger lines that sum to zero, written in one database transaction with the balance. The admin overview compares balances with the ledger.
+- Tips become withdrawable after 24 hours (configurable).
+- `net = tip - commission - processing fee`. The processing fee is 0 until a provider contract sets it, and the DJ bears it.
+- Refunds return the full tip and reverse both shares. If the DJ has already withdrawn the money, their balance can go negative until new tips cover it.
+
+## Queue order
+
+1. Songs marked "up next".
+2. Songs with confirmed tips, highest total first, then oldest.
+3. Free requests by votes, then oldest.
+4. A song the DJ moved by hand keeps its place.
+
+Requests for the same song are merged, even with different spelling.
+
+## Security
+
+- Sessions are signed JWTs in `httpOnly`, `SameSite=Lax` cookies (`Secure` in production). Changing a password or suspending an account ends existing sessions.
+- Changes need a custom request header, which other sites cannot send.
+- Roles are checked on the server: guest, team member, DJ owner, administrator. Team members cannot see money.
+- Bank account numbers are encrypted (AES-256-GCM key from `ENCRYPTION_KEY`); screens show the last four digits. Card data is never received.
+- Strict content security policy, rate limits, re-encoded image uploads, audit log.
+- Production refuses to start with missing or short secrets, or with demo mode on unless `ALLOW_DEMO_IN_PRODUCTION=true`.

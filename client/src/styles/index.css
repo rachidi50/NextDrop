@@ -1,0 +1,79 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #08080c;
+  --color-coal: #12121a;
+  --color-coal-2: #1b1b26;
+  --color-coal-3: #272735;
+  --color-violet: #8b5cf6;
+  --color-lilac: #b9a1ff;
+  --color-pink: #ff2d95;
+  --color-cyan: #00e5ff;
+  --color-mute: #a9a9bb;
+  --color-dim: #8686a0;
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-ok: #4ade80;
+  --color-warn: #fbbf24;
+  --color-bad: #fb7185;
+  --font-display: 'Space Grotesk Variable', 'Readex Pro Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', 'Readex Pro Variable', system-ui, sans-serif;
+  --ease-drop: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-spin-slow: spin 1.8s linear infinite;
+}
+
+@layer base {
+  html { background: var(--color-ink); color: #fff; color-scheme: dark; scroll-behavior: smooth; scroll-padding-top: 5rem; -webkit-text-size-adjust: 100%; }
+  body { @apply font-sans antialiased; overflow-x: clip; min-height: 100dvh; }
+  h1, h2, h3, h4 { @apply font-display font-bold; letter-spacing: -0.03em; text-wrap: balance; }
+  [lang^='ar'] :is(h1, h2, h3, h4), [lang^='ar'] .tight { letter-spacing: 0; line-height: 1.3; }
+  p { text-wrap: pretty; }
+  button, [role='button'], select, summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-cyan); outline-offset: 3px; border-radius: 4px; }
+  ::selection { background: var(--color-violet); color: #fff; }
+  input[type='number'] { appearance: textfield; }
+  input::-webkit-inner-spin-button { display: none; }
+  dialog { color: inherit; }
+}
+
+@utility num { font-variant-numeric: tabular-nums; font-family: var(--font-display); }
+@utility wrap-page { width: 100%; max-width: 82rem; margin-inline: auto; padding-inline: clamp(1.25rem, 4vw, 3rem); }
+@utility no-bar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+
+/* Sound bars: the same five-bar motif as the logo. */
+.eq { display: inline-flex; align-items: center; gap: 2px; height: 1em; }
+.eq i { width: 3px; border-radius: 2px; background: currentColor; height: 100%; transform: scaleY(0.25); animation: eq 0.9s ease-in-out infinite alternate; }
+.eq i:nth-child(2) { animation-duration: 0.62s; } .eq i:nth-child(3) { animation-duration: 0.78s; } .eq i:nth-child(4) { animation-duration: 0.55s; } .eq i:nth-child(5) { animation-duration: 0.84s; }
+@keyframes eq { to { transform: scaleY(1); } }
+@keyframes live { 50% { opacity: 0.35; } }
+.live-dot { width: 0.5rem; height: 0.5rem; border-radius: 99px; background: var(--color-pink); animation: live 1.4s ease-in-out infinite; }
+@keyframes drop { 0% { transform: translateY(-140%); opacity: 0; } 60% { transform: translateY(6%); opacity: 1; } 100% { transform: none; opacity: 1; } }
+.logo-drop path { animation: drop 0.9s var(--ease-drop) both; } .logo-drop path:nth-child(2) { animation-delay: 0.12s; }
+@keyframes load { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+.loader i { display: block; width: 4px; border-radius: 4px; background: #fff; transform-origin: center; animation: load 1s ease-in-out infinite; }
+
+/* Venue screen backgrounds (Elite themes) */
+.bg-beam { background: conic-gradient(from 160deg at 50% -10%, transparent 0deg, color-mix(in oklab, var(--accent) 34%, transparent) 14deg, transparent 30deg 330deg, color-mix(in oklab, var(--accent) 26%, transparent) 348deg, transparent 360deg), var(--color-ink); }
+.bg-pulse { background: radial-gradient(60% 60% at 50% 50%, color-mix(in oklab, var(--accent) 30%, transparent), transparent 70%), var(--color-ink); }
+.bg-horizon { background: linear-gradient(to top, color-mix(in oklab, var(--accent) 38%, transparent), transparent 45%), var(--color-ink); }
+@keyframes sway { from { transform: rotate(-5deg) scale(1.15); } to { transform: rotate(5deg) scale(1.15); } }
+.sway { animation: sway 9s ease-in-out infinite alternate; transform-origin: 50% 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .eq i { transform: scaleY(0.6); }
+}
+
+.range { appearance: none; background: transparent; --dir: to right; }
+[dir='rtl'] .range { --dir: to left; }
+.range::-webkit-slider-runnable-track { height: 6px; border-radius: 9px; background: linear-gradient(var(--dir), var(--color-violet) var(--p), #2a2a3a var(--p)); }
+.range::-moz-range-track { height: 6px; border-radius: 9px; background: linear-gradient(var(--dir), var(--color-violet) var(--p), #2a2a3a var(--p)); }
+.range::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: #fff; }
+.range::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fff; }
+
+/* Arabic letters need more height than the tight Latin headline setting. */
+[lang^='ar'] :is(h1, h2, h3) { line-height: 1.22 !important; }
+/* Latin titles stay readable in their own direction but align with the Arabic layout around them. */
+[dir='rtl'] :is(.truncate, .line-clamp-2)[dir='auto'] { text-align: right; }
+[dir='ltr'] :is(.truncate, .line-clamp-2)[dir='auto'] { text-align: left; }

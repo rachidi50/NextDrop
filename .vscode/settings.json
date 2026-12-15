@@ -1,0 +1,5 @@
+{
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "search.exclude": { "**/dist": true, "**/dist-ssr": true, "server/.data": true },
+  "files.watcherExclude": { "server/.data/**": true }
+}

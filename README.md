@@ -1,0 +1,62 @@
+# NextDrop
+
+**Scan it. Request it. Hear it.** Guests scan a QR code, request songs and tip the DJ from their phone. The DJ controls the queue live; NextDrop earns a subscription and a commission on tips.
+
+> **All payments are simulated.** No money moves. See [docs/PAYMENTS.md](docs/PAYMENTS.md) for what real payments need.
+
+## Run it
+
+Requires Node 20.12 or newer. No database, account or API key is needed.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Open http://localhost:5173. The first start downloads a local MongoDB and fills it with fictional data, so give it a minute. If the first page loads before the API is ready, reload it.
+
+| Where | What |
+|---|---|
+| `/demo` | One-click entry as guest, DJ (Starter, Pro, Elite) or administrator |
+| `/event/demo-live` | Guest page. Scan the QR code on `/demo` with a phone on the same Wi-Fi |
+| `/app/live` | DJ live session. Shortcuts: arrows to move, `A` accept, `P` play, `Space` played |
+| `/screen/demo-live` | Full-screen QR code for the venue |
+| `/admin` | Platform administration |
+| `/demo/outbox` | Emails the app would have sent |
+
+Demo accounts: `pro@`, `starter@`, `elite@` and `admin@demo.nextdrop.dj`, password `demo-nextdrop`. Promo codes: `DROP50`, `ELITE40`.
+
+## Plans
+
+| | Starter | Pro (recommended) | Elite |
+|---|---|---|---|
+| Per month | 49 DH | 99 DH | 199 DH |
+| Commission on tips | 15 % | 8 % | 3 % |
+| DJ keeps from a 100 DH tip | 85 DH | 92 DH | 97 DH |
+
+Trial: 30 days, Pro features, 8 %, no card. After it ends, the DJ needs a plan to create or start events, but earnings and withdrawals stay open.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Database, API (4000) and web app (5173) |
+| `npm test` | Server and client tests |
+| `npm run typecheck` | TypeScript check |
+| `npm run build` | Production build, including static public pages |
+| `npm start` | Serve the production build (needs the settings in `.env.example`) |
+| `npm run seed` | **Erases** the configured database, then loads the demo data |
+
+## Layout
+
+`client/` React app, `server/` API and realtime, `docs/`:
+
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md): how it fits together, money rules, security
+- [API.md](docs/API.md): HTTP routes and socket events
+- [PAYMENTS.md](docs/PAYMENTS.md): connecting a real provider
+- [LEGAL.md](docs/LEGAL.md): points a professional must verify before launch
+- [DEPLOYMENT.md](docs/DEPLOYMENT.md): going online
+- [PROGRESS.md](PROGRESS.md): done, remaining, limits

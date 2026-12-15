@@ -1,0 +1,1 @@
+export const CITIES = ['Casablanca', 'Marrakech', 'Rabat', 'Tanger', 'Agadir', 'Fès', 'Meknès', 'Oujda', 'Essaouira', 'Tétouan', 'El Jadida', 'Kénitra', 'Mohammedia', 'Dakhla', 'Laâyoune', 'Nador', 'Beni Mellal', 'Ouarzazate'];
