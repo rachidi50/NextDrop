@@ -4,7 +4,7 @@
 Guest phone ─┐
 DJ console  ─┼─ HTTPS + Socket.io ─ Express API ─ MongoDB (replica set)
 Admin       ─┘                          │
-                                        ├─ Payment provider (interface; demo adapter only)
+                                        ├─ Payment provider (interface; demo, YouCan Pay for subscriptions)
                                         ├─ Music search (Deezer, offline catalogue as fallback)
                                         └─ Email, image storage (optional)
 ```

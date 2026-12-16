@@ -4,6 +4,7 @@ import { Event, getSettings, PromoCode, Subscription, SubscriptionPlan, type Pla
 import { AppError, badRequest, conflict } from '../utils/errors.js';
 import { addMonth, startOfMonth } from '../utils/time.js';
 import { unusedCredit } from './commission.js';
+import { getSubscriptionProvider } from './payments/index.js';
 
 export interface Entitlement { sub: SubscriptionDoc; plan: PlanDoc; active: boolean; trial: boolean; commissionBps: number; daysLeft: number; endsAt?: Date }
 
@@ -53,7 +54,8 @@ export async function quote(djId: Types.ObjectId, planCode: string, promo?: stri
   if (paid) {
     const current = e.plan;
     action = current.code === plan.code ? 'renew' : plan.sort > current.sort ? 'upgrade' : 'downgrade';
-    if (action === 'upgrade') credit = unusedCredit(e.sub.pricePaid, e.sub.currentPeriodStart!, e.sub.currentPeriodEnd!, new Date());
+    // Money that was only simulated must not pay for part of a real plan.
+    if (action === 'upgrade' && (!e.sub.simulated || getSubscriptionProvider().simulated)) credit = unusedCredit(e.sub.pricePaid, e.sub.currentPeriodStart!, e.sub.currentPeriodEnd!, new Date());
   }
   let discount = 0;
   if (promo && action !== 'downgrade') {
@@ -69,7 +71,7 @@ export async function quote(djId: Types.ObjectId, planCode: string, promo?: stri
 export async function activatePlan(djId: Types.ObjectId, planCode: string, listPaid: number, simulated: boolean, s: Session, promoCode?: string | null) {
   const sub = await Subscription.findOne({ djId }).session(s).orFail();
   const now = new Date();
-  const renewing = sub.status === 'active' && sub.planCode === planCode && sub.currentPeriodEnd! > now;
+  const renewing = sub.status === 'active' && sub.planCode === planCode && sub.currentPeriodEnd! > now && (simulated || !sub.simulated);
   const base = renewing ? sub.currentPeriodEnd! : now;
   sub.set({
     planCode, status: 'active', pricePaid: listPaid, simulated, currentPeriodStart: renewing ? sub.currentPeriodStart : now, currentPeriodEnd: addMonth(base),

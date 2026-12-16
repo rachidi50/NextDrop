@@ -1,7 +1,8 @@
 import { Subscription, Tip, Transaction, User } from '../models/index.js';
 import { notify } from './audit.js';
 import { sendMail } from './mailer.js';
-import { releaseDue } from './transactions.js';
+import { getProvider } from './payments/index.js';
+import { handlePaymentEvent, releaseDue } from './transactions.js';
 
 const REMIND = [7, 3, 1];
 
@@ -31,8 +32,18 @@ export async function runSubscriptionJobs(now = new Date()) {
 }
 
 export async function expireCheckouts(now = new Date()) {
-  const old = await Transaction.find({ status: 'pending', createdAt: { $lt: new Date(+now - 30 * 60_000) } }, { tipId: 1 }).limit(500);
+  const old = await Transaction.find({ status: 'pending', createdAt: { $lt: new Date(+now - 30 * 60_000) } }, { tipId: 1, provider: 1, providerRef: 1, publicId: 1, createdAt: 1 }).limit(500);
   for (const t of old) {
+    // A notification can get lost: ask before giving up on money that may have been paid.
+    const provider = getProvider(t.provider);
+    if (provider.lookup && t.providerRef) {
+      try {
+        const paid = await provider.lookup({ providerRef: t.providerRef, reference: t.publicId });
+        if (paid) { await handlePaymentEvent(t.provider, paid); continue; }
+      } catch (e) { console.error(`Could not check payment ${t.publicId}`, (e as Error).message);
+        if (+now - +t.createdAt! < 86_400_000) continue; // asked again next minute, for a day
+      }
+    }
     const r = await Transaction.updateOne({ _id: t._id, status: 'pending' }, { status: 'expired' });
     if (r.modifiedCount && t.tipId) await Tip.updateOne({ _id: t.tipId }, { status: 'failed' });
   }

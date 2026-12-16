@@ -8,7 +8,7 @@ import mongoose from 'mongoose';
 import sharp from 'sharp';
 import { io as connect } from 'socket.io-client';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { connectDb } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
@@ -16,6 +16,7 @@ import { AuditLog, DJ, EmailOutbox, Event, FinancialLedger, PlatformSettings, So
 import { startSocket } from '../src/realtime/socket.js';
 import { resetDemo } from '../src/scripts/demo-data.js';
 import { UPLOAD_DIR } from '../src/services/storage.js';
+import { getProvider } from '../src/services/payments/index.js';
 import { expireCheckouts, runSubscriptionJobs } from '../src/services/jobs.js';
 import { reconcile } from '../src/services/ledger.js';
 import { releaseDue } from '../src/services/transactions.js';
@@ -416,5 +417,93 @@ describe('account, team and images', () => {
     const left = JSON.stringify([await AuditLog.find().lean(), await EmailOutbox.find().lean(), await User.find().lean(), await DJ.findById(djId).lean()]);
     expect(left).not.toContain(`"${mail}"`); expect(left).not.toContain(email);
     expect((await post(agent(), '/auth/login', { email: mail, password: 'correct-horse' })).status).toBe(401);
+  });
+});
+
+/** YouCan Pay is replaced by a stand-in that follows its public documentation. Real calls need an account. */
+describe('subscriptions through YouCan Pay', () => {
+  const calls: { url: string; body: URLSearchParams; auth?: string }[] = [];
+  let remote: Record<string, any> = {}, refuse = false, refunds = 0;
+  const realFetch = globalThis.fetch;
+  const use = (key: string) => Object.assign(env, { SUBSCRIPTION_PROVIDER: 'youcanpay', YOUCANPAY_PRIVATE_KEY: key });
+  const SANDBOX = 'pri_sandbox_test-key-123', LIVE = 'pri_live-test-key-123';
+  beforeAll(() => {
+    vi.stubGlobal('fetch', async (input: any, init: any = {}) => {
+      const url = String(input);
+      if (!url.startsWith('https://youcanpay.com/')) return realFetch(input, init);
+      const body = new URLSearchParams(init.body), json = (b: object, status = 200) => new Response(JSON.stringify(b), { status });
+      calls.push({ url, body, auth: init.headers?.authorization });
+      if (refuse) return json({ success: false, message: 'account not found' }, 404);
+      if (url.endsWith('/api/tokenize')) { const id = `yc_${calls.length}`; remote[id] = { id, status: 'pending', order_id: body.get('order_id'), amount: { amount: (Number(body.get('amount')) / 100).toFixed(2), currency: 'MAD' }, amount_refunded: { amount: '0.00' } }; return json({ transaction_id: id, token: { id: `token_${id}` } }); }
+      if (url.endsWith('/refunds')) { refunds++; const t = remote[body.get('transaction_id')!]; t.is_fully_refunded = true; t.refunds = [{ id: 're_1' }]; return json({ id: 're_1', status: 'pending' }); }
+      return json(remote[url.split('/transactions/')[1].split('?')[0]] ?? {}, 200);
+    });
+  });
+  afterAll(() => { vi.unstubAllGlobals(); Object.assign(env, { SUBSCRIPTION_PROVIDER: 'demo', YOUCANPAY_PRIVATE_KEY: undefined }); });
+
+  const buy = async (a: Agent, planCode = 'pro') => { const r = await post(a, '/dj/subscription', { planCode, idempotencyKey: idem() }); expect(r.status, JSON.stringify(r.body)).toBe(201); return { ...r.body, tx: await Transaction.findOne({ publicId: r.body.transactionId }).orFail() }; };
+  const hook = (tx: any, over: any = {}, signWith = env.YOUCANPAY_PRIVATE_KEY!) => {
+    const { event = 'transaction.paid', sandbox = true, id = `wh_${++key}`, ...t } = over;
+    const raw = JSON.stringify({ id, event_name: event, sandbox, payload: { transaction: { id: tx.providerRef, amount: String(tx.amount), currency: 'MAD', order_id: tx.publicId, ...t }, payment_method: { name: 'credit_card', card: { brand: 'VISA', last_digits: '4242' } } } });
+    return request(base).post('/api/webhooks/youcanpay').set('content-type', 'application/json').set('x-youcanpay-signature', hmacHex(signWith, raw)).send(raw);
+  };
+  const plan = async (a: Agent) => { const s = (await a.get('/api/dj/subscription')).body; return `${s.subscription.status}:${s.subscription.planCode}`; };
+
+  it('sends the payer to the hosted page with the server price, and activates only on a genuine notification', async () => {
+    use(SANDBOX);
+    const { a } = await newDj(), { redirectUrl, tx } = await buy(a), sent = calls.at(-1)!;
+    expect(redirectUrl).toBe(`https://youcanpay.com/sandbox/payment-form/token_${tx.providerRef}?lang=fr`);
+    expect([sent.url, sent.body.get('amount'), sent.body.get('currency'), sent.body.get('order_id')]).toEqual(['https://youcanpay.com/sandbox/api/tokenize', '9900', 'MAD', tx.publicId]);
+    expect(tx.simulated).toBe(true);
+    const status = await a.get(`/api/public/payments/${tx.publicId}`);
+    expect(JSON.stringify(status.body)).not.toContain('pri_');
+    const before = await plan(a);
+    expect((await post(a, `/demo/payments/${tx.publicId}`, { outcome: 'success' })).status).toBe(404);
+    expect((await hook(tx, {}, 'pri_sandbox_someone-else')).status).toBe(401);
+    expect((await hook(tx, { amount: '100' })).status).toBe(400);
+    expect((await hook(tx, { currency: 'USD' })).status).toBe(400);
+    expect((await hook(tx, { sandbox: false })).status).toBe(400);
+    expect((await hook(tx, { order_id: 'TX-UNKNOWN' })).status).toBe(404);
+    expect((await hook(tx, { event: 'withdrawal.created' })).status).toBe(200);
+    expect(await plan(a)).toBe(before);
+    expect((await hook(tx, { event: 'transaction.failed' })).status).toBe(200);
+    expect((await Transaction.findById(tx._id))!.status).toBe('failed');
+    // The payer tries another card on the same page; the notification arrives twice.
+    for (const id of ['wh_paid', 'wh_paid', 'wh_paid_again']) expect((await hook(tx, { id })).status).toBe(200);
+    expect(await plan(a)).toBe('active:pro');
+    expect(await FinancialLedger.countDocuments({ refId: tx._id })).toBe(2); // one entry on each side, once
+  });
+
+  it('reports an unavailable provider without charging, and rejects notifications when it is not in use', async () => {
+    use(SANDBOX);
+    const { a } = await newDj();
+    refuse = true;
+    const r = await post(a, '/dj/subscription', { planCode: 'pro', idempotencyKey: idem() });
+    refuse = false;
+    expect([r.status, r.body.error?.code ?? r.body.code]).toEqual([502, 'PAYMENT_UNAVAILABLE']);
+    expect(JSON.stringify(r.body)).not.toContain('pri_');
+    const { tx } = await buy(a);
+    env.SUBSCRIPTION_PROVIDER = 'demo';
+    expect((await hook(tx)).status).toBe(404);
+  });
+
+  it('gives no credit for simulated money, finds a payment whose notification was lost, and refunds once', async () => {
+    use(SANDBOX);
+    const { a } = await newDj(), first = await buy(a, 'starter');
+    await hook(first.tx);
+    use(LIVE);
+    expect((await post(a, '/dj/subscription/quote', { planCode: 'elite' })).body).toMatchObject({ credit: 0, total: 19900 });
+    const { tx, redirectUrl } = await buy(a, 'elite');
+    expect(redirectUrl).toMatch(/^https:\/\/youcanpay\.com\/payment-form\//);
+    expect(tx.simulated).toBe(false);
+    expect((await hook(tx, { sandbox: true })).status).toBe(400);
+    remote[tx.providerRef!].status = 'paid';
+    await expireCheckouts(new Date(Date.now() + 31 * 60_000));
+    expect(await plan(a)).toBe('active:elite');
+    expect(calls.at(-1)!.auth ?? calls.find((c) => c.auth)!.auth).toBe(`Basic ${Buffer.from(`${LIVE}:`).toString('base64')}`);
+    const refund = () => getProvider('youcanpay').refund({ providerRef: tx.providerRef!, amount: tx.amount, idempotencyKey: 'x' });
+    expect(await refund()).toEqual({ providerRef: 're_1' });
+    expect(await refund()).toEqual({ providerRef: 're_1' });
+    expect(refunds).toBe(1);
   });
 });

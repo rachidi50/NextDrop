@@ -38,4 +38,5 @@ for _ in $(seq 60); do curl -sf "http://localhost:$PORT/api/health" >/dev/null &
 if command -v caffeinate >/dev/null; then caffeinate -i -w "$SERVER" & PIDS+=($!); fi
 
 printf '\n  Your demo is online: %s\n  Keep this window open. Press Ctrl+C to take it offline.\n\n' "$URL"
+if grep -q '^SUBSCRIPTION_PROVIDER=youcanpay' .env 2>/dev/null; then printf '  YouCan Pay test webhook address for this session:\n  %s/api/webhooks/youcanpay\n\n' "$URL"; fi
 wait "$SERVER"

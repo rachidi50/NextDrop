@@ -110,7 +110,7 @@ export async function paymentStatus(req: Request, res: Response) {
   const t = await Transaction.findOne({ publicId: String(req.params.id) });
   if (!t) throw notFound('Payment');
   const [dj, event] = await Promise.all([DJ.findById(t.djId, { stageName: 1 }), t.eventId ? Event.findById(t.eventId, { name: 1 }) : null]);
-  res.json({ id: t.publicId, kind: t.kind, amount: t.amount, status: t.status, simulated: t.simulated, dj: dj?.stageName, event: event?.name, plan: t.meta?.planCode, returnPath: t.meta?.returnPath ?? '/', requestId: t.requestId });
+  res.json({ id: t.publicId, kind: t.kind, amount: t.amount, status: t.status, simulated: t.simulated, demo: t.provider === 'demo', dj: dj?.stageName, event: event?.name, plan: t.meta?.planCode, returnPath: t.meta?.returnPath ?? '/', requestId: t.requestId });
 }
 export async function demoComplete(req: Request, res: Response) {
   const b = parse(z.object({ outcome: z.enum(['success', 'decline']), method: z.enum(['visa', 'mastercard', 'cmi', 'wallet']).default('visa') }), req.body);

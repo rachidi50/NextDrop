@@ -7,7 +7,7 @@ import { dailySeries, djAnalytics, djOverview, totals, type Range } from '../ser
 import { audit } from '../services/audit.js';
 import { sendMail } from '../services/mailer.js';
 import { bankName, isValidRib, requestPayout, sampleRib } from '../services/payouts.js';
-import { getProvider } from '../services/payments/index.js';
+import { getProvider, getSubscriptionProvider } from '../services/payments/index.js';
 import { assertScannable, eventUrl, qrPng, qrSvg, STANDARD, type QrStyle } from '../services/qr.js';
 import { songKey } from '../services/queue.js';
 import { toCsv, toPdf, type Report } from '../services/reports.js';
@@ -359,7 +359,7 @@ export async function subscription(req: Request, res: Response) {
     getSettings(), totals({ djId: req.dj!._id, kind: 'tip', paidAt: { $gte: new Date(Date.now() - days(30)) } }),
   ]);
   const sub = await Subscription.findOne({ djId: req.dj!._id }).lean();
-  res.json({ plans, payments, subscription: sub, trialDays: s.trialDays, tipsLast30: tips.gross });
+  res.json({ plans, payments, subscription: sub, trialDays: s.trialDays, tipsLast30: tips.gross, simulatedPayments: getSubscriptionProvider().simulated });
 }
 const subBody = z.object({ planCode: z.enum(PLAN_CODES), promo: z.string().trim().max(24).optional().transform((v) => v || undefined) });
 export async function subscriptionQuote(req: Request, res: Response) {

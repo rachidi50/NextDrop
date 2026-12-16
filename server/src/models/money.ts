@@ -62,7 +62,7 @@ const transactionSchema = new Schema({
   releasedAt: Date,
   refundedAt: Date,
   failureReason: String,
-  meta: { planCode: String, promoCode: String, listPrice: Number, discount: Number, credit: Number, returnPath: String },
+  meta: { planCode: String, promoCode: String, listPrice: Number, discount: Number, credit: Number, returnPath: String, checkoutUrl: String },
 }, { timestamps: true });
 transactionSchema.index({ djId: 1, kind: 1, status: 1, paidAt: -1 });
 transactionSchema.index({ status: 1, createdAt: -1 });

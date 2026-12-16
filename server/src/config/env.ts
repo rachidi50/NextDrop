@@ -28,7 +28,9 @@ const raw = z
     TRUST_PROXY: z.preprocess(blank, z.coerce.number().int().min(0).max(5).default(1)),
     DEMO_MODE: flag(false),
     ALLOW_DEMO_IN_PRODUCTION: flag(false),
-    PAYMENT_PROVIDER: z.preprocess(blank, z.string().default('demo')),
+    PAYMENT_PROVIDER: z.preprocess(blank, z.enum(['demo']).default('demo')),
+    SUBSCRIPTION_PROVIDER: z.preprocess(blank, z.enum(['demo', 'youcanpay']).default('demo')),
+    YOUCANPAY_PRIVATE_KEY: str,
     MUSIC_PROVIDER: z.preprocess(blank, z.enum(['deezer', 'demo']).default('deezer')),
     SMTP_URL: str,
     MAIL_FROM: z.preprocess(blank, z.string().default('NextDrop <no-reply@nextdrop.dj>')),
@@ -39,6 +41,13 @@ const raw = z
   .parse({ ...process.env, PUBLIC_APP_URL: process.env.PUBLIC_APP_URL || process.env.RENDER_EXTERNAL_URL, DEMO_MODE: process.env.DEMO_MODE ?? (process.env.NODE_ENV === 'production' ? 'false' : 'true') });
 
 const isProd = raw.NODE_ENV === 'production';
+
+if (raw.SUBSCRIPTION_PROVIDER === 'youcanpay') {
+  if (!raw.YOUCANPAY_PRIVATE_KEY?.startsWith('pri_')) throw new Error('SUBSCRIPTION_PROVIDER=youcanpay needs YOUCANPAY_PRIVATE_KEY (it starts with "pri_").');
+  // Demo mode lets anyone sign in as administrator and wipe the data, and simulated tips would look like real earnings.
+  if (!raw.YOUCANPAY_PRIVATE_KEY.startsWith('pri_sandbox_') && (raw.DEMO_MODE || raw.PAYMENT_PROVIDER === 'demo'))
+    throw new Error('A live YouCan Pay key cannot run next to demo mode or simulated tips. Use a pri_sandbox_ key. See docs/PAYMENTS.md.');
+}
 
 if (isProd) {
   const missing = (['MONGODB_URI', 'JWT_SECRET', 'ENCRYPTION_KEY', 'WEBHOOK_SECRET', 'PUBLIC_APP_URL'] as const).filter((k) => !raw[k]);

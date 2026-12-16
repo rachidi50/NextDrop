@@ -30,7 +30,9 @@ export interface PaymentProvider {
   readonly simulated: boolean;
   readonly capabilities: Capabilities;
   createCheckout(input: CheckoutInput): Promise<{ providerRef: string; redirectUrl: string }>;
-  /** Must verify the signature over the raw body and throw if it does not match. */
-  parseWebhook(req: Request): Promise<PaymentEvent>;
+  /** Must verify the signature over the raw body and throw if it does not match. Returns null for events the app does not use. */
+  parseWebhook(req: Request): Promise<PaymentEvent | null>;
+  /** Asks the provider about a payment whose notification never came. Returns null unless it is paid. */
+  lookup?(input: { providerRef: string; reference: string }): Promise<PaymentEvent | null>;
   refund(input: { providerRef: string; amount: number; idempotencyKey: string }): Promise<{ providerRef: string }>;
 }

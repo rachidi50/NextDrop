@@ -8,7 +8,7 @@ import { AppError, badRequest, conflict, notFound } from '../utils/errors.js';
 import { audit, notify } from './audit.js';
 import { splitTip } from './commission.js';
 import { post } from './ledger.js';
-import { getProvider } from './payments/index.js';
+import { getProvider, getSubscriptionProvider } from './payments/index.js';
 import type { PaymentEvent } from './payments/types.js';
 import { assertOpen, checkText, positionOf, upsertRequest, vetTrack } from './requests.js';
 import { activatePlan, applySubscriptionPayment, getEntitlement, quote } from './subscriptions.js';
@@ -20,6 +20,7 @@ async function openCheckout(tx: TransactionDoc, description: string, locale: str
   try {
     const c = await provider.createCheckout({ reference: tx.publicId, amount: tx.amount, currency: 'MAD', description, locale, returnUrl: env.PUBLIC_APP_URL + returnPath });
     tx.providerRef = c.providerRef;
+    tx.set('meta.checkoutUrl', c.redirectUrl);
     await tx.save();
     return { transactionId: tx.publicId, redirectUrl: c.redirectUrl };
   } catch (e) {
@@ -72,13 +73,16 @@ export async function startTip(dj: DJDoc, event: EventDoc, guest: GuestDoc, inpu
 export async function startSubscription(dj: DJDoc, planCode: string, promo: string | undefined, idempotencyKey: string, locale: string) {
   const key = `sub:${dj._id}:${idempotencyKey}`;
   const again = await Transaction.findOne({ idempotencyKey: key });
-  if (again) return { transactionId: again.publicId, redirectUrl: `/pay/${again.publicId}` };
+  if (again) {
+    if (again.status !== 'pending' || !again.meta?.checkoutUrl) throw conflict('ALREADY_PROCESSED', 'This payment was already processed');
+    return { transactionId: again.publicId, redirectUrl: again.meta.checkoutUrl };
+  }
   const q = await quote(dj._id, planCode, promo);
   if (q.action === 'downgrade') {
     await Subscription.updateOne({ djId: dj._id }, { nextPlanCode: planCode });
     return { scheduled: true as const };
   }
-  const provider = getProvider();
+  const provider = getSubscriptionProvider();
   if (q.total === 0) {
     await inTransaction((s) => activatePlan(dj._id, planCode, q.credit, provider.simulated, s, q.promoCode));
     return { activated: true as const };
@@ -189,7 +193,9 @@ export async function refundTransaction(target: TransactionDoc, reason: string, 
 }
 async function sendRefund(r: InstanceType<typeof Refund>, t: TransactionDoc) {
   try {
-    const out = await getProvider(t.provider).refund({ providerRef: t.providerRef!, amount: t.amount, idempotencyKey: String(r._id) });
+    const provider = getProvider(t.provider);
+    // A payment made in test mode has nothing to return once the live key is in place.
+    const out = t.simulated && !provider.simulated ? { providerRef: `simulated_${t.publicId}` } : await provider.refund({ providerRef: t.providerRef!, amount: t.amount, idempotencyKey: String(r._id) });
     r.set({ status: 'completed', providerRef: out.providerRef, error: undefined });
   } catch (e) {
     r.set({ status: 'failed', error: (e as Error).message }); // visible to the administrator, who can retry

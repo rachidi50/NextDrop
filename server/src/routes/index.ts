@@ -6,7 +6,8 @@ import * as auth from '../controllers/auth.js';
 import * as dj from '../controllers/dj.js';
 import * as guest from '../controllers/guest.js';
 import { authLimiter, csrfGuard, emailLimiter, guestLimiter, newGuestLimiter, GUEST_COOKIE, requireAdmin, requireDj, requireOwner, requireUser, venueLimiter } from '../middleware/index.js';
-import { getProvider } from '../services/payments/index.js';
+import { acceptsWebhooks, getProvider } from '../services/payments/index.js';
+import { notFound } from '../utils/errors.js';
 import { handlePaymentEvent } from '../services/transactions.js';
 import { resetDemo } from '../scripts/demo-data.js';
 
@@ -15,8 +16,10 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 *
 
 // Payment notifications are authenticated by their signature, not by a cookie.
 api.post('/webhooks/:provider', async (req, res) => {
-  const provider = getProvider(String(req.params.provider));
-  await handlePaymentEvent(provider.name, await provider.parseWebhook(req));
+  const name = String(req.params.provider);
+  if (!acceptsWebhooks(name)) throw notFound('Provider');
+  const event = await getProvider(name).parseWebhook(req);
+  if (event) await handlePaymentEvent(name, event);
   res.json({ received: true });
 });
 api.use(csrfGuard);

@@ -1,8 +1,46 @@
 # Payments
 
-## Today: simulated
+## Today
 
-The only adapter shipped is `demo`. Its checkout page shows an amount and buttons for success or failure, asks for no card data, and is labelled as simulated. The result travels through a signed webhook, the same path a real provider would use. Records are stored with `simulated: true`.
+| Money | Provider | State |
+|---|---|---|
+| Tips | `demo` | Simulated. Its page shows an amount and buttons for success or failure, and asks for no card data |
+| Subscriptions | `demo` by default, or `youcanpay` | Simulated, or YouCan Pay **test mode** |
+
+Both use the same signed-notification path, and test records are stored with `simulated: true`.
+
+## Subscriptions with YouCan Pay
+
+The DJ pays on YouCan Pay's own page, so card numbers never reach NextDrop. The plan starts only when a notification signed by YouCan Pay arrives with the expected reference, amount and currency. The return from the payment page proves nothing and activates nothing.
+
+### Try the test mode
+
+1. Create an account on [youcanpay.com](https://youcanpay.com) and find the **sandbox** private key (`pri_sandbox_…`) in its settings.
+2. Run `zsh scripts/save-payment-key.sh` and paste the key. It is saved in `.env`, which Git ignores.
+3. Run `npm run share`. It prints a webhook address. Add it in the YouCan Pay webhook settings for paid and failed transactions. The address changes at every start.
+4. Subscribe to a plan and pay with the test card `4242 4242 4242 4242`, any future date and any 3 digits. `4000 0000 0000 0002` is declined.
+
+Checked so far: the automated tests use a stand-in built from the public documentation, and the real test server was reached but refused a made-up key. **A full test payment with real sandbox keys is still to do.** Check in particular that sandbox notifications are sent and signed with the sandbox key, and that they carry the transaction number given at the start.
+
+### Before real money
+
+A live key is refused while demo mode or simulated tips are on, so nobody can be charged by accident. Still needed:
+
+- [ ] A switch that turns tips off completely, because simulated tips on a live site would look like real earnings
+- [ ] A permanent address with HTTPS, registered as the webhook in YouCan Pay
+- [ ] A new, empty production database
+- [ ] A verified YouCan Pay account, and their written agreement for monthly software subscriptions
+- [ ] Business registration, invoices and terms reviewed by an accountant and a lawyer
+
+### Limits (youcanpay.com, 16 December 2026)
+
+- 3.9 % + 2 DH per payment with a Moroccan card. The ledger records the full price; the fee appears only in YouCan Pay.
+- 30 % of sales are held for 30 days. Sales are capped at 5,000 DH a day at first.
+- No automatic renewal found in the documentation: DJs are reminded and pay each month.
+- The minimum payment is about $1, so a promo code that leaves a few dirhams to pay will be refused.
+- Refund from NextDrop, not from the YouCan Pay dashboard: NextDrop does not follow refunds made there.
+
+## Other providers
 
 There is deliberately no adapter for CMI, NAPS or Payzone: I found no public official API documentation for them, and guessing one would look finished without working.
 
@@ -31,7 +69,7 @@ Questions for every provider:
    - `parseWebhook` verifies the signature over `req.rawBody` and throws if it is wrong. Return amounts in centimes.
    - `refund` passes `idempotencyKey` along.
    - `capabilities` lists only what the contract confirms.
-2. Register it in `payments/index.ts` and set `PAYMENT_PROVIDER`.
+2. Register it in `payments/index.ts` and set `PAYMENT_PROVIDER` (tips) or `SUBSCRIPTION_PROVIDER`.
 3. Register `https://<domain>/api/webhooks/<name>` with the provider. If it calls back with form data instead of JSON, add a parser that keeps the raw body for that route.
 4. Set the real processing fee in Admin > Settings.
 5. Replay the cases in `server/test/journey.test.ts` (repeated, forged, wrong-amount, late and failed notifications) in the provider's test environment.
