@@ -25,6 +25,7 @@ const raw = z
     ENCRYPTION_KEY: str,
     WEBHOOK_SECRET: str,
     PUBLIC_APP_URL: str,
+    TRUST_PROXY: z.preprocess(blank, z.coerce.number().int().min(0).max(5).default(1)),
     DEMO_MODE: flag(false),
     ALLOW_DEMO_IN_PRODUCTION: flag(false),
     PAYMENT_PROVIDER: z.preprocess(blank, z.string().default('demo')),
@@ -35,7 +36,7 @@ const raw = z
     CLOUDINARY_API_KEY: str,
     CLOUDINARY_API_SECRET: str,
   })
-  .parse({ ...process.env, DEMO_MODE: process.env.DEMO_MODE ?? (process.env.NODE_ENV === 'production' ? 'false' : 'true') });
+  .parse({ ...process.env, PUBLIC_APP_URL: process.env.PUBLIC_APP_URL || process.env.RENDER_EXTERNAL_URL, DEMO_MODE: process.env.DEMO_MODE ?? (process.env.NODE_ENV === 'production' ? 'false' : 'true') });
 
 const isProd = raw.NODE_ENV === 'production';
 

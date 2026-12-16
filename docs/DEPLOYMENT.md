@@ -43,14 +43,28 @@ npm run create-admin -w server
 
 Never run `npm run seed` against a production database: it erases it.
 
-## A public demo
+## A public demo on Render
+
+`render.yaml` describes the whole setup: free plan, Frankfurt, demo mode, generated secrets. Prices and limits were checked on render.com on 16 December 2026.
+
+1. In Atlas, change the database password if it was ever shared. Copy the connection address and end it with `/nextdrop_demo`, so the demo has its own database.
+2. Create a Render account and open `https://render.com/deploy?repo=https://github.com/rachidi50/NextDrop`.
+3. Paste the address when Render asks for `MONGODB_URI`, then create the service. The first start loads the demo data.
+4. Open `/api/health` on the new address. `ip` must be your own public address. If it is not, raise `TRUST_PROXY` by one in Render and deploy again, otherwise all visitors share one rate limit.
+5. Set `PUBLIC_APP_URL` to the new address and deploy again, so shared links show the right picture and address.
+
+Pushing code does not change the public site: use **Manual Deploy** in Render.
+
+Limits of the free plan: it sleeps after 15 minutes without visitors and takes about a minute to wake, uploaded images are lost at every restart (use Cloudinary), and it cannot send email through ports 25, 465 and 587 (use a provider that offers port 2525). Before a real event, switch `plan` to `0.5c-512mb` ($7 a month), which stays awake. The server used about 210 MB of memory with the demo data.
+
+## Demo mode in production
 
 With only the demo payment adapter, production starts only with `ALLOW_DEMO_IN_PRODUCTION=true`. Adding `DEMO_MODE=true` also opens one-click sign-in **including administrator**, and lets anyone reset the data. Use it only with fictional data in a separate database.
 
 ## Checklist
 
-- [ ] `/api/health` answers `{"ok":true}`
-- [ ] One proxy in front of the app (`trust proxy` is 1; change it in `server/src/app.ts` otherwise)
+- [ ] `/api/health` answers `"ok":true`
+- [ ] One proxy in front of the app (`TRUST_PROXY` is 1 by default; `/api/health` must show your own IP address)
 - [ ] WebSockets pass through the proxy
 - [ ] Automatic database backups, and a restore you have tested
 - [ ] A printed QR code scanned in the real venue

@@ -22,7 +22,8 @@ api.post('/webhooks/:provider', async (req, res) => {
 api.use(csrfGuard);
 
 /* Public */
-api.get('/health', (_req, res) => void res.json({ ok: true }));
+// `ip` is the caller's own address: if it is not yours after deploying, TRUST_PROXY is wrong and rate limits would hit everyone at once.
+api.get('/health', (req, res) => void res.json({ ok: true, ip: req.ip }));
 api.get('/config', guest.publicConfig);
 api.get('/plans', guest.publicPlans);
 
@@ -57,7 +58,7 @@ api.use('/public', g);
 if (env.DEMO_MODE) {
   api.post('/demo/login', auth.demoLogin);
   api.get('/demo/outbox', auth.demoOutbox);
-  api.post('/demo/reset', async (_req, res) => { await resetDemo(); res.json({ ok: true }); });
+  api.post('/demo/reset', emailLimiter, async (_req, res) => { await resetDemo(); res.json({ ok: true }); });
 }
 if (getProvider().name === 'demo') api.post('/demo/payments/:id', guest.demoComplete);
 

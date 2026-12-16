@@ -1,0 +1,29 @@
+# Public demo of NextDrop on Render: fictional data, simulated payments, open demo sign-in.
+# See docs/DEPLOYMENT.md before using it. Nothing is deployed until someone creates the Blueprint in Render.
+services:
+  - type: web
+    name: nextdrop
+    runtime: node
+    region: frankfurt # closest to a database in Paris
+    plan: free # sleeps after 15 minutes without visitors; 0.5c-512mb stays awake
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off" # pushing code does not change the public site; use Manual Deploy
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGOMS_DISABLE_POSTINSTALL # the bundled development database is not needed here
+        value: "1"
+      - key: DEMO_MODE
+        value: "true"
+      - key: ALLOW_DEMO_IN_PRODUCTION
+        value: "true"
+      - key: MONGODB_URI # asked once by Render; use a separate database, ending in /nextdrop_demo
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      - key: WEBHOOK_SECRET
+        generateValue: true

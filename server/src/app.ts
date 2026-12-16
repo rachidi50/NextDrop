@@ -18,7 +18,7 @@ const SPA = /^\/(app|admin|event|screen|pay|login|register|forgot|reset|verify|d
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  if (env.isProd) app.set('trust proxy', 1);
+  if (env.isProd) app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet({
     contentSecurityPolicy: {
       directives: {
@@ -30,6 +30,8 @@ export function createApp() {
     strictTransportSecurity: env.PUBLIC_APP_URL.startsWith('https'),
     crossOriginOpenerPolicy: env.PUBLIC_APP_URL.startsWith('https') ? { policy: 'same-origin' } : false,
   }));
+  // A public demo holds fictional data: keep it out of search engines.
+  if (env.isProd && env.DEMO_MODE) app.use((_req, res, next) => { res.set('x-robots-tag', 'noindex, nofollow'); next(); });
   app.use(compression());
   app.use(cookieParser());
   app.use(express.json({ limit: '50kb', verify: (req, _res, buf) => { (req as express.Request).rawBody = buf; } }));
