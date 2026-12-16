@@ -28,7 +28,7 @@ function Studio({ ev, reload }: { ev: any; reload(): void }) {
   }, [s, ev.id]);
   const dl = (x: string) => run(async () => { if (f.customQr && !bad) await send('PUT', `/dj/events/${ev.id}/qr`, s); await download(`/dj/events/${ev.id}/qr.${x}`); }, { key: x });
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,26rem)_1fr]">
+    <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,20rem)_1fr] lg:grid-cols-[minmax(0,26rem)_1fr]">
       <div className="lg:sticky lg:top-24 lg:self-start"><div role="img" aria-label={`QR code: ${ev.name}`} className={cx('aspect-square overflow-hidden rounded-3xl bg-white transition [&_svg]:size-full', bad && 'opacity-30')} dangerouslySetInnerHTML={{ __html: svg }} />{bad && <p role="alert" className="mt-3 text-bad">{t('err.QR_CONTRAST')}</p>}<p className="mt-3 break-all text-sm text-dim" dir="ltr">{ev.url}</p>
         <div className="mt-4 flex flex-wrap gap-2"><Button busy={busy === 'png'} disabled={bad} onClick={() => dl('png')}><Download className="size-4" />PNG</Button><Button variant="ghost" busy={busy === 'svg'} disabled={bad} onClick={() => dl('svg')}><Download className="size-4" />SVG</Button><a href={`/screen/${ev.slug}`} target="_blank" rel="noreferrer" className={btn('ghost')}><MonitorPlay className="size-4" />{t('e.screen')}</a></div><p className="mt-4 text-sm text-dim">{t('q.tip')}</p></div>
       <div className="space-y-5">

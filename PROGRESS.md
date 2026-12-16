@@ -16,7 +16,7 @@ Updated 15 December 2026.
 
 **Automated:** 39 server tests and 7 client tests.
 
-**By hand, in the browser:** register → confirm email → create event → start → free request → declined card → 35 DH tip → play → end the night (32.20 DH net at 8 %) → subscribe with a promo code; then a withdrawal processed by the administrator and a refund. The ledger stayed balanced. Also password change, cover upload (including a rejected file), team invitation and account deletion. Every main screen was measured at phone width with no sideways scrolling, and the DJ screens at tablet widths (768, 820, 1024) in French and Arabic.
+**By hand, in the browser:** register → confirm email → create event → start → free request → declined card → 35 DH tip → play → end the night (32.20 DH net at 8 %) → subscribe with a promo code; then a withdrawal processed by the administrator and a refund. The ledger stayed balanced. Also password change, cover upload (including a rejected file), team invitation and account deletion. Every main screen was measured at phone width with no sideways scrolling, and all 26 at tablet widths (768, 820, 1024) in French and Arabic.
 
 ## Not checked
 
