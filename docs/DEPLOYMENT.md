@@ -55,6 +55,8 @@ Never run `npm run seed` against a production database: it erases it.
 
 Pushing code does not change the public site: use **Manual Deploy** in Render.
 
+Render asked for a bank card before creating the service, even on the free plan (seen on 16 December 2026, both with `render.yaml` and with the normal form). It says it places a temporary $1 authorization, not a charge.
+
 Limits of the free plan: it sleeps after 15 minutes without visitors and takes about a minute to wake, uploaded images are lost at every restart (use Cloudinary), and it cannot send email through ports 25, 465 and 587 (use a provider that offers port 2525). Before a real event, switch `plan` to `0.5c-512mb` ($7 a month), which stays awake. The server used about 210 MB of memory with the demo data.
 
 ## Demo mode in production
