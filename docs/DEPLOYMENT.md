@@ -43,6 +43,19 @@ npm run create-admin -w server
 
 Never run `npm run seed` against a production database: it erases it.
 
+## A temporary public demo from your computer
+
+No account, card or server needed. It uses a free Cloudflare quick tunnel and a separate local database with fictional data, never the database in `.env`.
+
+```bash
+brew install cloudflared
+npm run share
+```
+
+The command prints a public address. Keep the window open and the computer awake and online: Ctrl+C, sleep or a closed lid takes the demo offline. The address and the data change at every start. Cloudflare limits quick tunnels to 200 requests at the same time and offers no uptime guarantee, so use this for tests, not for a real event.
+
+Anyone with the address can open the demo admin area, so share it only with people you choose.
+
 ## A public demo on Render
 
 `render.yaml` describes the whole setup: free plan, Frankfurt, demo mode, generated secrets. Prices and limits were checked on render.com on 16 December 2026.
