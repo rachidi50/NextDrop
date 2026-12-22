@@ -1,0 +1,25 @@
+import type { Strings } from './index';
+
+export const start: Strings = {
+  'z.title': ['Bienvenue sur NextDrop', 'Welcome to NextDrop', 'مرحباً بك في NextDrop', 'مرحبا بيك ف NextDrop'],
+  'z.guest': ['Je suis à une soirée', 'I’m at a party', 'أنا في حفلة', 'أنا ف حفلة'],
+  'z.guestD': ['Scannez le QR code du DJ pour demander vos titres.', 'Scan the DJ’s QR code to request songs.', 'امسح رمز QR الخاص بالدي جي لتطلب أغانيك.', 'سكاني QR ديال الديدجي وطلب الأغاني ديالك.'],
+  'z.scan': ['Scanner le QR code', 'Scan the QR code', 'مسح رمز QR', 'سكاني QR'],
+  'z.scanD': ['Placez le QR code au centre de l’image.', 'Point the camera at the QR code.', 'وجّه الكاميرا نحو رمز QR.', 'وجه الكاميرا للـQR.'],
+  'z.wrong': ['Ce QR code n’est pas une soirée NextDrop.', 'This is not a NextDrop event code.', 'هذا الرمز ليس لحفل على NextDrop.', 'هاد الكود ماشي ديال حفلة ف NextDrop.'],
+  'z.denied': ['La caméra n’est pas disponible. Autorisez-la dans les réglages, ou saisissez le code.', 'The camera is not available. Allow it in your settings, or type the code.', 'الكاميرا غير متاحة. اسمح بها من الإعدادات أو اكتب الرمز.', 'الكاميرا ما خداماش. سمح ليها من الإعدادات ولا كتب الكود.'],
+  'z.code': ['Code ou lien de la soirée', 'Event code or link', 'رمز الحفل أو رابطه', 'كود ولا ليان ديال الحفلة'],
+  'z.go': ['Rejoindre', 'Join', 'انضمام', 'دخل'],
+  'z.recent': ['Soirées récentes', 'Recent events', 'الحفلات الأخيرة', 'الحفلات اللخرين'],
+  'z.clear': ['Effacer', 'Clear', 'مسح', 'مسح'],
+  'z.dj': ['Je suis DJ', 'I’m a DJ', 'أنا دي جي', 'أنا ديدجي'],
+  'z.djD': ['Gérez vos soirées, vos demandes et vos pourboires.', 'Run your events, requests and tips.', 'أدر حفلاتك وطلباتك وإكرامياتك.', 'سير الحفلات والطلبات والبوربوار ديالك.'],
+  'z.open': ['Ouvrir mon espace DJ', 'Open my DJ space', 'فتح مساحتي', 'حل الفضاء ديالي'],
+  'z.install': ['Installer l’application', 'Install the app', 'تثبيت التطبيق', 'أنسطالي التطبيق'],
+  'z.installD': ['NextDrop s’ouvre alors en plein écran, depuis votre écran d’accueil.', 'NextDrop then opens full screen from your home screen.', 'يفتح NextDrop بعدها بملء الشاشة من الشاشة الرئيسية.', 'NextDrop غادي يتحل ف الشاشة كاملة من الشاشة الرئيسية.'],
+  'z.ios1': ['Ouvrez cette page dans Safari et touchez le bouton Partager.', 'Open this page in Safari and tap the Share button.', 'افتح هذه الصفحة في Safari واضغط زر المشاركة.', 'حل هاد الصفحة ف Safari وورك على بوطون المشاركة.'],
+  'z.ios2': ['Choisissez « Sur l’écran d’accueil ».', 'Choose “Add to Home Screen”.', 'اختر «إضافة إلى الشاشة الرئيسية».', 'ختار «إضافة إلى الشاشة الرئيسية».'],
+  'z.ios3': ['Touchez « Ajouter ».', 'Tap “Add”.', 'اضغط «إضافة».', 'ورك على «إضافة».'],
+  'z.and1': ['Ouvrez le menu de votre navigateur.', 'Open your browser’s menu.', 'افتح قائمة المتصفح.', 'حل المونو ديال المتصفح.'],
+  'z.and2': ['Choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».', 'Choose “Install app” or “Add to Home screen”.', 'اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».', 'ختار «تثبيت التطبيق» ولا «إضافة إلى الشاشة الرئيسية».'],
+};

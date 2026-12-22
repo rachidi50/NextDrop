@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { env } from '../config/env.js';
 import { inTransaction } from '../config/db.js';
 import { parse, SESSION_COOKIE, signIn, signOut, userFromToken } from '../middleware/index.js';
-import { AuditLog, DJ, Event, EmailOutbox, getSettings, Notification, Payout, Refund, SongRequest, Subscription, Transaction, TrialClaim, User, type UserDoc } from '../models/index.js';
+import { AuditLog, DJ, Event, EmailOutbox, getSettings, Notification, PromoRedemption, Payout, Refund, SongRequest, Subscription, Transaction, TrialClaim, User, type UserDoc } from '../models/index.js';
 import { dropConnections } from '../realtime/socket.js';
 import { audit } from '../services/audit.js';
 import { sendMail } from '../services/mailer.js';
@@ -187,6 +187,7 @@ export async function deleteAccount(req: Request, res: Response) {
     await Event.updateMany({ djId: dj._id }, { $set: { deletedAt: new Date() }, $unset: { coverUrl: 1 } }, { session: s });
     await Subscription.updateOne({ djId: dj._id }, { status: 'expired', canceledAt: new Date() }, { session: s });
     await Notification.deleteMany({ djId: dj._id }, { session: s });
+    await PromoRedemption.deleteMany({ djId: dj._id }, { session: s });
     await Payout.updateMany({ djId: dj._id }, { $unset: { accountHolder: 1 } }, { session: s });
     await Refund.updateMany({ initiatedBy: { $in: emails } }, { initiatedBy: 'deleted' }, { session: s });
     // The log keeps what happened, not who it was.
@@ -210,7 +211,12 @@ export async function demoLogin(req: Request, res: Response) {
   signIn(res, u as any);
   res.json(await me(u as UserDoc));
 }
-export const demoOutbox = async (_req: Request, res: Response) => res.json({ items: await EmailOutbox.find().sort({ createdAt: -1 }).limit(50).lean() });
+/** The demo's inbox shows the demo accounts' mail and the visitor's own, never someone else's sign-in or reset link. */
+export async function demoOutbox(req: Request, res: Response) {
+  const user = await userFromToken(req.cookies?.[SESSION_COOKIE]);
+  const to = [/@demo\.nextdrop\.dj$/i, ...(user ? [new RegExp(`^${user.email!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')] : [])];
+  res.json({ items: await EmailOutbox.find({ to: { $in: to } }).sort({ createdAt: -1 }).limit(50).lean() });
+}
 
 export async function session(req: Request, res: Response) {
   const user = await userFromToken(req.cookies?.[SESSION_COOKIE]);

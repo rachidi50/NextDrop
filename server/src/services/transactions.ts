@@ -61,10 +61,18 @@ export async function startTip(dj: DJDoc, event: EventDoc, guest: GuestDoc, inpu
   }
   const provider = getProvider();
   const tip = await Tip.create({ eventId: event._id, djId: dj._id, guestId: guest._id, requestId, amount: input.amount, nickname: input.nickname, message: event.settings!.allowDedications ? input.message : undefined, track });
+  // The same tap sent twice at once: the second insert loses on the unique key and answers like the first.
   const tx = (await Transaction.create({
     publicId: newPublicId('TX'), kind: 'tip', djId: dj._id, eventId: event._id, guestId: guest._id, guestRef: guest.ref, requestId, tipId: tip._id,
     amount: input.amount, provider: provider.name, idempotencyKey, simulated: provider.simulated, city: event.city, meta: { returnPath: `/event/${event.slug}` },
-  })) as TransactionDoc;
+  }).catch(async (e) => {
+    if (e.code !== 11000) throw e;
+    await Tip.deleteOne({ _id: tip._id });
+    const first = await Transaction.findOne({ idempotencyKey });
+    if (!first || first.status !== 'pending') throw conflict('ALREADY_PROCESSED', 'This payment was already processed');
+    return null;
+  })) as TransactionDoc | null;
+  if (!tx) { const first = (await Transaction.findOne({ idempotencyKey }))!; return { transactionId: first.publicId, redirectUrl: `/pay/${first.publicId}` }; }
   await Tip.updateOne({ _id: tip._id }, { transactionId: tx._id });
   if (input.nickname) await GuestSession.updateOne({ _id: guest._id }, { nickname: input.nickname });
   return openCheckout(tx, `NextDrop – ${dj.stageName}`, input.locale, `/event/${event.slug}`);
@@ -90,7 +98,7 @@ export async function startSubscription(dj: DJDoc, planCode: string, promo: stri
   const tx = (await Transaction.create({
     publicId: newPublicId('TX'), kind: 'subscription', djId: dj._id, amount: q.total, provider: provider.name, simulated: provider.simulated,
     idempotencyKey: key, city: dj.city, meta: { planCode, promoCode: q.promoCode, listPrice: q.listPrice, discount: q.discount, credit: q.credit, returnPath: '/app/subscription' },
-  })) as TransactionDoc;
+  }).catch((e) => { if (e.code === 11000) throw conflict('ALREADY_PROCESSED', 'This payment is already being processed'); throw e; })) as TransactionDoc;
   return openCheckout(tx, `NextDrop ${q.plan.name}`, locale, '/app/subscription');
 }
 

@@ -2,7 +2,7 @@
 import bcrypt from 'bcryptjs';
 import mongoose, { Types } from 'mongoose';
 import { env } from '../config/env.js';
-import { AuditLog, DJ, EmailOutbox, Event, FinancialLedger, getSettings, GuestSession, Notification, Payout, PlatformSettings, PromoCode, Refund, SongRequest, Subscription, SubscriptionPlan, Tip, Transaction, TrialClaim, User, Vote, WebhookEvent } from '../models/index.js';
+import { AuditLog, DJ, EmailOutbox, Event, FinancialLedger, getSettings, GuestSession, Notification, Payout, PlatformSettings, PromoCode, PromoRedemption, Refund, SongRequest, Subscription, SubscriptionPlan, Tip, Transaction, TrialClaim, User, Vote, WebhookEvent } from '../models/index.js';
 import { splitTip } from '../services/commission.js';
 import { CATALOG } from '../services/music/demo.js';
 import { deezerMusic } from '../services/music/deezer.js';
@@ -61,7 +61,7 @@ export async function resetDemo() {
   if (!env.DEMO_MODE) throw new Error('Demo data can only be loaded with DEMO_MODE=true');
   seed = 7;
   const tracks = await withArtwork(CATALOG);
-  for (const m of [AuditLog, DJ, EmailOutbox, Event, FinancialLedger, GuestSession, Notification, Payout, PromoCode, Refund, SongRequest, Subscription, Tip, Transaction, TrialClaim, User, Vote, WebhookEvent, SubscriptionPlan, PlatformSettings]) await (m as mongoose.Model<any>).collection.deleteMany({});
+  for (const m of [AuditLog, DJ, EmailOutbox, Event, FinancialLedger, GuestSession, Notification, Payout, PromoCode, PromoRedemption, Refund, SongRequest, Subscription, Tip, Transaction, TrialClaim, User, Vote, WebhookEvent, SubscriptionPlan, PlatformSettings]) await (m as mongoose.Model<any>).collection.deleteMany({});
   await ensurePlatform();
 
   const now = Date.now();

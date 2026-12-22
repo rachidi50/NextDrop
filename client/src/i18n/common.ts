@@ -71,6 +71,7 @@ export const common: Strings = {
   'err.SUBSCRIPTION_REQUIRED': ['Choisissez un abonnement pour créer ou lancer des événements.', 'Choose a plan to create or start events.', 'اختر اشتراكاً لإنشاء الحفلات أو إطلاقها.', 'ختار أبونمون باش تصاوب ولا تطلق الحفلات.'],
   'err.EVENT_LIMIT': ['Vous avez atteint la limite d’événements de ce mois.', 'You have reached this month’s event limit.', 'بلغت حد الحفلات لهذا الشهر.', 'وصلتي للحد ديال الحفلات هاد الشهر.'],
   'err.PLAN_UPGRADE': ['Votre abonnement n’inclut pas cette option.', 'Your plan does not include this.', 'اشتراكك لا يشمل هذه الميزة.', 'الأبونمون ديالك ما فيهش هادشي.'],
+  'err.PROMO_USED': ['Vous avez déjà utilisé ce code promo.', 'You have already used this promo code.', 'لقد استخدمت رمز الخصم هذا من قبل.', 'ديجا خدمتي بهاد كود البرومو.'],
   'err.PROMO_INVALID': ['Ce code promo n’est pas valable pour cette formule.', 'This promo code is not valid for this plan.', 'رمز الخصم غير صالح لهذا الاشتراك.', 'كود البرومو ما خدامش مع هاد الأبونمون.'],
   'err.PROMO_EXISTS': ['Ce code existe déjà.', 'This code already exists.', 'هذا الرمز موجود مسبقاً.', 'هاد الكود كاين من قبل.'],
   'err.ALREADY_LIVE': ['Terminez d’abord votre événement en cours.', 'End your current live event first.', 'أنهِ حفلك المباشر الحالي أولاً.', 'سالي الحفلة اللي خدامة هي الأولى.'],

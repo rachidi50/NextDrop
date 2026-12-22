@@ -181,6 +181,17 @@ describe('plans', () => {
     expect((await Subscription.findOne({ djId }))).toMatchObject({ planCode: 'elite', nextPlanCode: 'pro' });
   });
 
+  it('gives each DJ one use of a promo code, even when sent many times at once', async () => {
+    const { a } = await newDj(), b = await newDj(), admin = agent();
+    await post(admin, '/demo/login', { as: 'admin' });
+    expect((await post(admin, '/admin/promos', { code: 'ONCEFREE', type: 'percent', value: 100, plans: [] })).status).toBe(201);
+    const tries = await Promise.all(Array.from({ length: 6 }, () => post(a, '/dj/subscription', { planCode: 'starter', promo: 'oncefree', idempotencyKey: idem() })));
+    expect(tries.filter((r) => r.status === 201)).toHaveLength(1);
+    expect(tries.filter((r) => r.body.error?.code === 'PROMO_USED')).toHaveLength(5);
+    expect((await post(a, '/dj/subscription/quote', { planCode: 'pro', promo: 'ONCEFREE' })).body.error.code).toBe('PROMO_USED');
+    expect((await post(b.a, '/dj/subscription', { planCode: 'starter', promo: 'ONCEFREE', idempotencyKey: idem() })).body).toEqual({ activated: true });
+  });
+
   it('locks events after the trial but keeps earnings, and refuses a second trial', async () => {
     const { a, djId } = await newDj();
     await Subscription.updateOne({ djId }, { trialEndsAt: new Date(Date.now() + days(2.5)) });
@@ -236,6 +247,13 @@ describe('payments', () => {
     expect(await reconcile()).toMatchObject({ balanced: true });
   });
 
+  it('answers a tip sent several times at once with one payment', async () => {
+    const { a } = await newDj('pro'), ev = await liveEvent(a), g = await guest(ev.slug), k = idem();
+    const rs = await Promise.all(Array.from({ length: 6 }, () => post(g, `/public/events/${ev.slug}/tips`, { amount: 2000, idempotencyKey: k })));
+    expect(rs.map((r) => r.status)).toEqual(Array(6).fill(201));
+    expect(new Set(rs.map((r) => r.body.transactionId)).size).toBe(1);
+  });
+
   it('merges simultaneous identical requests into one', async () => {
     const { a } = await newDj('pro');
     const ev = await liveEvent(a), gs = await Promise.all(Array.from({ length: 8 }, () => guest(ev.slug)));
@@ -281,6 +299,16 @@ describe('access', () => {
     expect((await a.get(`/api/dj/events/${ev.id}`)).status).toBe(404);
     expect((await a.post('/api/dj/events').send({})).body.error.code).toBe('CSRF');
     expect((await a.get('/api/dj/requests').query({ q: '.*(' })).status).toBe(200);
+    // Sign-up fields the form does not have are ignored, and database operators are refused.
+    const sneaky = await post(agent(), '/auth/register', { stageName: 'Sneaky', email: 'sneaky@example.com', password: 'correct-horse', phone: '0600000999', city: 'Casablanca', acceptTerms: true, role: 'admin', commissionBps: 0 });
+    expect(sneaky.body.user.role).toBe('dj');
+    expect((await post(agent(), '/auth/login', { email: { $ne: null }, password: { $ne: null } })).status).toBe(400);
+    // The demo inbox never shows another person's links.
+    await post(agent(), '/auth/forgot', { email: 'sneaky@example.com' });
+    await post(agent(), '/auth/forgot', { email: 'pro@demo.nextdrop.dj' });
+    const box = (await agent().get('/api/demo/outbox')).body.items.map((m: { to: string }) => m.to);
+    expect(box).toContain('pro@demo.nextdrop.dj');
+    expect(box).not.toContain('sneaky@example.com');
   });
   it('lets a blocked guest see nothing new and ends sessions on suspension', async () => {
     const { a, djId } = await newDj('elite');

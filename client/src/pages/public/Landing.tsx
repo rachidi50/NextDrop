@@ -99,7 +99,7 @@ export function Footer() {
   const { t, i18n } = useTranslation(), home = PUBLIC_PREFIX[i18n.language as Lang], config = useApp((s) => s.config), en = i18n.language === 'en';
   return (
     <footer className="border-t border-line"><div className="wrap-page grid grid-cols-1 gap-10 py-14 sm:grid-cols-[2fr_1fr_1fr]"><div><Logo className="text-2xl" /><p className="mt-3 text-mute">{t('app.slogan')}</p><p className="mt-6 text-sm text-dim">{t('l.foot.made')}</p>{config?.demo && <p className="mt-2 max-w-xs text-sm text-warn">{t('app.simulatedLong')}</p>}</div>
-      <nav aria-label={t('l.foot.product')} className="flex flex-col gap-3 text-mute [&_a:hover]:text-white"><h2 className="font-sans text-sm font-medium !tracking-normal text-dim">{t('l.foot.product')}</h2><a href={`${home}#pricing`}>{t('l.nav.pricing')}</a><Link to="/demo">{t('l.demo')}</Link><Link to={en ? '/en/guide' : '/guide'}>{t('l.foot.guide')}</Link></nav>
+      <nav aria-label={t('l.foot.product')} className="flex flex-col gap-3 text-mute [&_a:hover]:text-white"><h2 className="font-sans text-sm font-medium !tracking-normal text-dim">{t('l.foot.product')}</h2><a href={`${home}#pricing`}>{t('l.nav.pricing')}</a><Link to="/start">{t('l.foot.app')}</Link><Link to="/demo">{t('l.demo')}</Link><Link to={en ? '/en/guide' : '/guide'}>{t('l.foot.guide')}</Link></nav>
       <nav aria-label={t('l.foot.legal')} className="flex flex-col gap-3 text-mute [&_a:hover]:text-white"><h2 className="font-sans text-sm font-medium !tracking-normal text-dim">{t('l.foot.legal')}</h2><Link to="/legal/terms">{t('l.foot.terms')}</Link><Link to="/legal/privacy">{t('l.foot.privacy')}</Link><Link to="/legal/refunds">{t('l.foot.refunds')}</Link></nav></div></footer>
   );
 }

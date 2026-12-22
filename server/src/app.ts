@@ -10,10 +10,10 @@ import api from './routes/index.js';
 import { UPLOAD_DIR } from './services/storage.js';
 
 /** Dashboards, event pages and payments must never reach a search index. */
-const PRIVATE = /^\/(app|admin|event|screen|pay|demo\/|verify|reset|forgot)/;
+const PRIVATE = /^\/(start|app|admin|event|screen|pay|demo\/|verify|reset|forgot)/;
 
 /** Routes drawn entirely in the browser. */
-const SPA = /^\/(app|admin|event|screen|pay|login|register|forgot|reset|verify|demo)(\/|$)/;
+const SPA = /^\/(start|app|admin|event|screen|pay|login|register|forgot|reset|verify|demo)(\/|$)/;
 
 export function createApp() {
   const app = express();

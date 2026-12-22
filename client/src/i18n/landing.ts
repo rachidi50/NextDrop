@@ -95,6 +95,7 @@ export const landing: Strings = {
   'l.end.t': ['Le prochain drop, c’est votre public qui le demande.', 'The next drop is the one your crowd asks for.', 'الدروب القادم يطلبه جمهورك.', 'الدروب الجاي، الناس ديالك اللي غادي يطلبوه.'],
   'l.foot.product': ['Produit', 'Product', 'المنتج', 'البرودوي'], 'l.foot.legal': ['Informations légales', 'Legal', 'معلومات قانونية', 'القانوني'],
   'l.foot.terms': ['Conditions d’utilisation', 'Terms of use', 'شروط الاستخدام', 'شروط الاستعمال'], 'l.foot.privacy': ['Confidentialité', 'Privacy', 'الخصوصية', 'الخصوصية'], 'l.foot.refunds': ['Remboursements', 'Refunds', 'الاسترداد', 'رجوع الفلوس'],
+  'l.foot.app': ['L’application', 'The app', 'التطبيق', 'التطبيق'],
   'l.foot.guide': ['Guide : demandes de musique par QR code', 'Guide: QR code song requests', 'دليل: طلب الأغاني عبر QR', 'ݣيد: طلب الأغاني بالـQR'],
   'l.foot.made': ['Conçu au Maroc pour les DJ', 'Made in Morocco for DJs', 'صُنع في المغرب للدي جي', 'مصاوب فالمغرب للدي جيات'],
   'tip.1': ['Boost', 'Boost', 'دفعة', 'بوست'], 'tip.2': ['Priorité', 'Priority', 'أولوية', 'أولوية'], 'tip.3': ['Super priorité', 'Super Priority', 'أولوية قصوى', 'سوبر أولوية'], 'tip.4': ['VIP', 'VIP', 'VIP', 'VIP'], 'tip.5': ['Ultime', 'Ultimate', 'القصوى', 'أولتيميت'],

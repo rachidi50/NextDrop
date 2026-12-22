@@ -1,3 +1,5 @@
+import { InstallButton } from '@/components/Install';
+import { useInstall } from '@/lib/app';
 import { Menu, type LucideIcon } from 'lucide-react';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +21,7 @@ export function DashShell({ items, home, top, banner, name }: { items: NavItem[]
   const { t } = useTranslation(), [open, setOpen] = useState(false), loc = useLocation(), nav = useNavigate(), { logout, config } = useApp();
   useEffect(() => { setOpen(false); scrollTo(0, 0); }, [loc.pathname]);
   const links = <nav className="flex flex-col gap-0.5">{items.map((i) => <NavLink key={i.to} to={i.to} end={i.to === home} className={({ isActive }) => cx('flex min-h-11 items-center gap-3 rounded-xl px-3 text-[.95rem] font-medium transition', isActive ? 'bg-white/10 text-white' : 'text-mute hover:bg-white/5 hover:text-white')}><i.icon className={cx('size-5', i.live && 'text-pink')} />{t(i.key)}{i.live && <span className="live-dot ms-auto" />}</NavLink>)}</nav>;
-  const foot = <div className="mt-auto flex flex-col gap-1 border-t border-line pt-3"><LangSwitch /><Button variant="quiet" size="sm" className="!justify-start !px-3" onClick={async () => { await logout(); resetSocket(); nav('/'); }}>{t('a.logout')}</Button></div>;
+  const foot = <div className="mt-auto flex flex-col gap-1 border-t border-line pt-3"><LangSwitch /><InstallButton variant="quiet" className="!min-h-10 !justify-start !px-3 !text-sm" /><Button variant="quiet" size="sm" className="!justify-start !px-3" onClick={async () => { await logout(); resetSocket(); nav(useInstall.getState().installed ? '/start' : '/'); }}>{t('a.logout')}</Button></div>;
   return (
     <div className="lg:grid lg:grid-cols-[15rem_1fr]">
       <aside className="sticky top-0 hidden h-dvh flex-col gap-7 overflow-y-auto border-e border-line p-4 lg:flex"><Link to={home} className="px-3 pt-2"><Logo /></Link>{links}{foot}</aside>

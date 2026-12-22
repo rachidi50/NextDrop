@@ -25,9 +25,14 @@ Open http://localhost:5173. The first start downloads a local MongoDB and fills 
 | `/app/live` | DJ live session. Shortcuts: arrows to move, `A` accept, `P` play, `Space` played |
 | `/screen/demo-live` | Full-screen QR code for the venue |
 | `/admin` | Platform administration |
-| `/demo/outbox` | Emails the app would have sent |
+| `/start` | First screen of the installed app: guests scan a QR code or type an event code, DJs sign in |
+| `/demo/outbox` | Emails the app would have sent to the demo accounts or to you |
 
 Demo accounts: `pro@`, `starter@`, `elite@` and `admin@demo.nextdrop.dj`, password `demo-nextdrop`. Promo codes: `DROP50`, `ELITE40`.
+
+## The app
+
+NextDrop is one installable web app for DJs and guests. On Android the browser offers **Install the app**; on iPhone, Safari's Share menu has **Add to Home Screen**. The installed app opens on `/start`, has shortcuts to scan a QR code and to the live session, and shows a clear page when there is no network. Only the app's own files are kept on the phone: songs, queues, money and accounts always come from the server. Guests can still use the event page in any browser without installing anything.
 
 ## Plans
 

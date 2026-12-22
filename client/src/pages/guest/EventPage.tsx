@@ -7,6 +7,8 @@ import i18n, { addStrings } from '@/i18n';
 import { guest } from '@/i18n/guest';
 import { Avatar, Bars, btn, Button, Cover, cx, Empty, Field, LangSwitch, Live, Loading, Logo, Mark, Modal, Problem, Simulated, Status, TextArea } from '@/components/ui';
 import { Socials } from '@/components/Socials';
+import { InstallButton } from '@/components/Install';
+import { remember } from '@/lib/app';
 import { ApiError, errText, get, newKey, post } from '@/lib/api';
 import { dateTime, dh, duration, heat } from '@/lib/format';
 import { useTitle } from '@/lib/hooks';
@@ -31,6 +33,7 @@ export default function EventPage() {
     try {
       const d = await get<EventData>(`/public/events/${slug}?lang=${i18n.language}`, 4);
       setData(d); setError(null);
+      remember({ slug: d.event.slug, name: d.event.name, dj: d.dj.stageName });
       try { sessionStorage.setItem(cacheKey(slug), JSON.stringify(d)); } catch { /* private mode */ }
       return d;
     } catch (e) { setError(errText(e)); return null; }
@@ -116,7 +119,7 @@ export default function EventPage() {
           <h2 className="mb-3 text-2xl">{t('g.queue')}</h2>
           {live.queue.length ? <ol><AnimatePresence initial={false}>{live.queue.map((r) => <QueueRow key={r.id} r={r} voted={me.voted.includes(r.id)} mine={me.requests.some((m) => m.id === r.id)} disabled={!open} onVote={() => vote(r)} onBoost={() => setPick({ kind: 'boost', item: r })} />)}</AnimatePresence></ol> : <Empty title={t('g.queueEmpty')} />}
         </section>}
-        <footer className="flex flex-col items-center gap-2 pt-4 text-sm text-dim">{data.simulatedPayments && <Simulated />}{!event.hideBranding && <a href="/">{t('g.powered')}</a>}</footer>
+        <footer className="flex flex-col items-center gap-2 pt-4 text-sm text-dim"><InstallButton variant="quiet" />{data.simulatedPayments && <Simulated />}{!event.hideBranding && <a href="/">{t('g.powered')}</a>}</footer>
       </main>
 
       {open && <div className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-ink via-ink/95 to-transparent px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8"><div className="mx-auto flex max-w-xl gap-3">{active.length > 0 && <Button variant="ghost" className="!min-h-14 bg-ink" onClick={() => setShowMine(true)}>{t('g.mine')}<span className="num">{active.length}</span></Button>}<Button variant="tip" className="!min-h-14 flex-1" onClick={() => setPick({ kind: 'direct' })}><Zap className="size-5 fill-current" />{t('g.tipDj')}</Button></div></div>}

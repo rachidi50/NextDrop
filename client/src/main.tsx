@@ -7,7 +7,10 @@ import { MotionConfig } from 'framer-motion';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import App from './App';
+import { startApp } from './lib/app';
 import { useApp } from './lib/store';
+
+startApp();
 
 void useApp.getState().loadConfig();
 void useApp.getState().loadMe();

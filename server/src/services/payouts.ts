@@ -34,6 +34,10 @@ export async function requestPayout(dj: DJDoc, amount: number, idempotencyKey: s
     const [p] = await Payout.create([{ publicId: newPublicId('WD'), djId: dj._id, amount, idempotencyKey, accountLast4: dj.payoutAccount!.last4, accountHolder: dj.payoutAccount!.holder, simulated, history: [{ status: 'pending', at: new Date(), by: 'dj' }] }], { session: s });
     await post(s, `payout:${p._id}`, { type: 'payout', id: p._id, simulated }, [{ account: 'dj_available', amount: -amount, djId: dj._id }, { account: 'dj_reserved', amount, djId: dj._id }]);
     return p;
+  }).catch(async (e) => {
+    const same = e.code === 11000 && (await Payout.findOne({ djId: dj._id, idempotencyKey })); // the same request sent twice at once
+    if (same) return same;
+    throw e;
   });
   return payout;
 }

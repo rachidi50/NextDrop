@@ -2,7 +2,7 @@
   "id": "/app",
   "name": "NextDrop",
   "short_name": "NextDrop",
-  "start_url": "/app",
+  "start_url": "/start",
   "scope": "/",
   "display": "standalone",
   "background_color": "#08080C",
@@ -23,6 +23,38 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "lang": "fr",
+  "dir": "auto",
+  "orientation": "any",
+  "description": "Demandez vos titres au DJ, gérez votre file et vos pourboires.",
+  "categories": [
+    "music",
+    "entertainment"
+  ],
+  "shortcuts": [
+    {
+      "name": "Scanner un QR code",
+      "short_name": "Scanner",
+      "url": "/start?scan=1",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Soirée en direct (DJ)",
+      "short_name": "Direct",
+      "url": "/app/live",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

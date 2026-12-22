@@ -128,6 +128,13 @@ const promoSchema = new Schema({
   active: { type: Boolean, default: true },
 }, { timestamps: true });
 
+// One row per DJ and code: a promo code gives each DJ one discount, however many times they pay.
+const redemptionSchema = new Schema({
+  code: { type: String, required: true },
+  djId: { type: Schema.Types.ObjectId, ref: 'DJ', required: true },
+}, { timestamps: true });
+redemptionSchema.index({ code: 1, djId: 1 }, { unique: true });
+
 export type LedgerAccount = (typeof LEDGER_ACCOUNTS)[number];
 export type PlanDoc = HydratedDocument<InferSchemaType<typeof planSchema>>;
 export type SubscriptionDoc = HydratedDocument<InferSchemaType<typeof subscriptionSchema>>;
@@ -140,3 +147,4 @@ export const Refund = mongoose.model('Refund', refundSchema);
 export const Payout = mongoose.model('Payout', payoutSchema);
 export const FinancialLedger = mongoose.model('FinancialLedger', ledgerSchema);
 export const PromoCode = mongoose.model('PromoCode', promoSchema);
+export const PromoRedemption = mongoose.model('PromoRedemption', redemptionSchema);

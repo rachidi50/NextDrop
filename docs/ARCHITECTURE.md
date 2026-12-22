@@ -52,4 +52,10 @@ Requests for the same song are merged, even with different spelling.
 - Bank account numbers are encrypted (AES-256-GCM key from `ENCRYPTION_KEY`); screens show the last four digits. Card data is never received.
 - Strict content security policy, rate limits, re-encoded image uploads, audit log. Replaced images are deleted once no event uses them.
 - Deleting an account erases the person's name, email, phone, images, team and emails, also in the log. Amounts stay, without identity.
+- Everything that matters is decided on the server, whatever the browser sends: prices, plans, commissions, balances, roles and tip limits. Amounts are whole centimes and must be positive.
+- Repeating a payment, a withdrawal or a promo code does nothing more: tips, subscriptions and withdrawals carry a single-use key, the balance check and the debit are one database write, and each promo code gives each DJ one discount. Payment notifications count only with a valid signature and the amount the server expected.
+- Sign-in: 15-minute lock after repeated wrong passwords, rate limits per address, long random reset links that expire, and the same answer whether or not an email has an account. Request bodies are checked field by field, so database operators cannot be smuggled in.
+- No secret ever reaches the browser; `.env` files are ignored by Git. The app uses no AI model, so there is nothing to prompt-inject.
+- In demo mode anyone can enter the demo accounts, including the demo administrator, and the demo inbox only shows the demo accounts' mail and the signed-in visitor's own. Never share a demo link with people you do not trust, and never use it for real accounts.
+- The installed app's service worker never stores API answers or pages, only versioned files and the offline page.
 - Production refuses to start with missing or short secrets, or with demo mode on unless `ALLOW_DEMO_IN_PRODUCTION=true`.

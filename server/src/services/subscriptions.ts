@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
 import type { Session } from '../config/db.js';
-import { Event, getSettings, PromoCode, Subscription, SubscriptionPlan, type PlanDoc, type SubscriptionDoc, type TransactionDoc } from '../models/index.js';
+import { Event, getSettings, PromoCode, PromoRedemption, Subscription, SubscriptionPlan, type PlanDoc, type SubscriptionDoc, type TransactionDoc } from '../models/index.js';
 import { AppError, badRequest, conflict } from '../utils/errors.js';
 import { addMonth, startOfMonth } from '../utils/time.js';
 import { unusedCredit } from './commission.js';
@@ -62,6 +62,7 @@ export async function quote(djId: Types.ObjectId, planCode: string, promo?: stri
     const p = await PromoCode.findOne({ code: promo.toUpperCase(), active: true });
     if (!p || (p.expiresAt && p.expiresAt < new Date()) || (p.maxUses != null && p.uses >= p.maxUses) || (p.plans.length && !p.plans.includes(plan.code!)))
       throw badRequest('PROMO_INVALID', 'This promo code is not valid for this plan');
+    if (await PromoRedemption.exists({ code: p.code, djId })) throw badRequest('PROMO_USED', 'You have already used this promo code');
     discount = p.type === 'percent' ? Math.round((plan.price * Math.min(p.value, 100)) / 100) : Math.min(p.value, plan.price);
   }
   return { plan, action, listPrice: plan.price, discount, credit: Math.min(credit, plan.price - discount), total: Math.max(0, plan.price - discount - credit), promoCode: discount ? promo!.toUpperCase() : undefined };
@@ -78,7 +79,13 @@ export async function activatePlan(djId: Types.ObjectId, planCode: string, listP
     cancelAtPeriodEnd: false, canceledAt: undefined, nextPlanCode: undefined, remindersSent: [],
   });
   await sub.save({ session: s });
+  // Read inside the transaction: two payments with the same code conflict, and the retry sees the first one.
+  if (promoCode && (await PromoRedemption.exists({ code: promoCode, djId }).session(s))) {
+    if (listPaid === 0) throw conflict('PROMO_USED', 'You have already used this promo code');
+    return; // this payment was quoted with the discount and is already made: keep it, count the code once
+  }
   if (promoCode) {
+    await PromoRedemption.create([{ code: promoCode, djId }], { session: s });
     const ok = await PromoCode.updateOne({ code: promoCode, $or: [{ maxUses: null }, { $expr: { $lt: ['$uses', '$maxUses'] } }] }, { $inc: { uses: 1 } }, { session: s });
     if (!ok.modifiedCount && listPaid === 0) throw conflict('PROMO_INVALID', 'This promo code has been used up');
   }

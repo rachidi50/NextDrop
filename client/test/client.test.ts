@@ -7,10 +7,12 @@ import { common } from '../src/i18n/common';
 import { dash } from '../src/i18n/dash';
 import { guest } from '../src/i18n/guest';
 import { landing } from '../src/i18n/landing';
+import { start } from '../src/i18n/start';
+import { eventCode } from '../src/lib/app';
 import { compare, DEFAULT_PLANS } from '../src/lib/plans';
 
 const src = path.resolve(import.meta.dirname, '../src');
-const all = { ...common, ...landing, ...guest, ...account, ...dash, ...admin };
+const all = { ...common, ...landing, ...guest, ...account, ...dash, ...admin, ...start };
 const files = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(path.join(d, f.name)) : /\.tsx?$/.test(f.name) ? [path.join(d, f.name)] : []));
 
 describe('translations', () => {
@@ -26,7 +28,7 @@ describe('translations', () => {
     for (const f of files(src)) {
       const code = fs.readFileSync(f, 'utf8');
       for (const m of code.matchAll(/\bt\('([^']+)'/g)) if (!(m[1] in all)) missing.add(`${m[1]} (${path.basename(f)})`);
-      for (const m of code.matchAll(/'((?:err|st|[a-z]{1,3})\.[A-Za-z0-9_.!]+)'/g)) if (/^(n|ad|v|x|q|k|e|w|g|l|u)\./.test(m[1]) && !(m[1] in all) && !/i18n\//.test(f)) missing.add(`${m[1]} (${path.basename(f)})`);
+      for (const m of code.matchAll(/'((?:err|st|[a-z]{1,3})\.[A-Za-z0-9_.!]+)'/g)) if (/^(n|ad|v|x|q|k|e|w|g|l|u|z)\./.test(m[1]) && !(m[1] in all) && !/i18n\//.test(f)) missing.add(`${m[1]} (${path.basename(f)})`);
     }
     expect([...missing]).toEqual([]);
   });
@@ -35,6 +37,14 @@ describe('translations', () => {
     for (const f of files(path.resolve(src, '../../server/src'))) for (const m of fs.readFileSync(f, 'utf8').matchAll(/(?:conflict|forbidden|badRequest|bad|AppError|HttpError|unauthorized)\((?:\d+, )?'([A-Z_]{4,})'/g)) codes.add(m[1]);
     expect(codes.size).toBeGreaterThan(10);
     expect([...codes].filter((c) => !internal.includes(c) && !(`err.${c}` in all))).toEqual([]);
+  });
+});
+describe('event codes', () => {
+  it('reads links and bare codes, and never leaves the app', () => {
+    expect(eventCode('https://nextdrop.dj/event/aB3dE5fG7h?tx=1')).toBe('aB3dE5fG7h');
+    expect(eventCode('  demo-live ')).toBe('demo-live');
+    expect(eventCode('https://evil.example/event/demo-live')).toBe('demo-live'); // only the code is kept
+    for (const s of ['', 'ab', 'https://example.com/', 'javascript:alert(1)', '/event/../admin', 'a b c']) expect(eventCode(s), s).toBeNull();
   });
 });
 describe('earnings calculator', () => {
