@@ -56,6 +56,8 @@ if (isProd) {
     if (raw[k]!.length < 32) throw new Error(`${k} must be at least 32 characters`);
   if ((raw.DEMO_MODE || raw.PAYMENT_PROVIDER === 'demo') && !raw.ALLOW_DEMO_IN_PRODUCTION)
     throw new Error('Demo mode and demo payments are disabled in production. Set ALLOW_DEMO_IN_PRODUCTION=true only for a public demo with fictional data.');
+  // Without a mail server the administrator's sign-in code, and every reset link, would never arrive.
+  if (!raw.DEMO_MODE && !raw.SMTP_URL) throw new Error('SMTP_URL is required in production: administrators sign in with a code sent by email.');
 }
 
 function lanAddress(): string {

@@ -60,6 +60,11 @@ async function newDj(planCode?: string) {
   }
   return { a, djId: r.body.dj.id as string, body: r.body };
 }
+const mailedCode = async () => (await EmailOutbox.findOne({ to: 'admin@demo.nextdrop.dj', subject: /NextDrop/ }).sort({ createdAt: -1, _id: -1 }).orFail()).subject!.match(/\d{6}/)![0];
+async function adminSignIn(a: Agent) {
+  const r = await post(a, '/auth/login', { email: 'admin@demo.nextdrop.dj', password: 'demo-nextdrop' });
+  expect((await post(a, '/auth/login/code', { challenge: r.body.challenge, code: await mailedCode() })).status).toBe(200);
+}
 async function liveEvent(a: Agent) {
   const e = await post(a, '/dj/events', { name: 'Test Night', venue: 'Club', city: 'Rabat', startsAt: '2026-12-20T22:00' });
   expect(e.status, JSON.stringify(e.body)).toBe(201);
@@ -257,9 +262,24 @@ describe('payments', () => {
     bad.close();
   });
 
+  it('asks an administrator for an emailed code, which works once and resists guessing', async () => {
+    const a = agent(), first = await post(a, '/auth/login', { email: 'admin@demo.nextdrop.dj', password: 'demo-nextdrop' });
+    expect(first.body).toMatchObject({ codeRequired: true });
+    expect(first.headers['set-cookie']).toBeUndefined(); // the password alone opens nothing
+    const code = await mailedCode(), wrong = code === '000000' ? '111111' : '000000';
+    const guesses = await Promise.all(Array.from({ length: 12 }, () => post(a, '/auth/login/code', { challenge: first.body.challenge, code: wrong })));
+    expect(guesses.filter((r) => r.body.error.code === 'BAD_CODE').length).toBeLessThanOrEqual(5);
+    expect((await post(a, '/auth/login/code', { challenge: first.body.challenge, code })).status).toBe(400); // used up by the guesses
+    await User.updateOne({ email: 'admin@demo.nextdrop.dj' }, { failedLogins: 0, $unset: { lockUntil: 1 } });
+    const again = await post(a, '/auth/login', { email: 'admin@demo.nextdrop.dj', password: 'demo-nextdrop' }), body = { challenge: again.body.challenge, code: await mailedCode() };
+    expect((await post(a, '/auth/login/code', body)).status).toBe(200);
+    expect((await a.get('/api/admin/overview')).status).toBe(200);
+    expect((await post(agent(), '/auth/login/code', body)).body.error.code).toBe('CODE_EXPIRED');
+  });
+
   it('closes the demo accounts, whose password is public, once demo mode is off', async () => {
     const signedIn = agent(), login = { email: 'admin@demo.nextdrop.dj', password: 'demo-nextdrop' };
-    expect((await post(signedIn, '/auth/login', login)).status).toBe(200);
+    await adminSignIn(signedIn);
     env.DEMO_MODE = false;
     try {
       expect((await post(agent(), '/auth/login', login)).status).toBe(401);

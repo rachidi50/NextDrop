@@ -7,7 +7,7 @@ Nothing has been deployed. Do not accept real users' money before working throug
 - A host that runs a long-lived Node process with WebSockets (not static or serverless hosting).
 - MongoDB as a replica set, because money movements use transactions. Atlas works.
 - HTTPS and a domain. Cookies are `Secure` in production.
-- An SMTP address for confirmation emails. Cloudinary, or a persistent disk for `server/uploads`.
+- An SMTP address (`SMTP_URL`). The server refuses to start without it outside demo mode: confirmations, reset links and the administrator's sign-in code are sent by email. Cloudinary, or a persistent disk for `server/uploads`.
 
 ## Settings
 

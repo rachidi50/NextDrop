@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
@@ -12,7 +13,7 @@ import { sendMail } from '../services/mailer.js';
 import { dropImages } from '../services/storage.js';
 import { getEntitlement } from '../services/subscriptions.js';
 import { CITIES, LOCALES } from '../utils/constants.js';
-import { pepperHash, randomToken, sha256 } from '../utils/crypto.js';
+import { pepperHash, randomToken, safeEqual, sha256 } from '../utils/crypto.js';
 import { AppError, badRequest, conflict, forbidden } from '../utils/errors.js';
 import { days } from '../utils/time.js';
 
@@ -92,6 +93,36 @@ export async function login(req: Request, res: Response) {
     throw bad;
   }
   if (user.status !== 'active') throw forbidden('ACCOUNT_SUSPENDED', 'This account is suspended');
+  // An administrator needs a second proof. Wrong codes count like wrong passwords, so only a right code clears the count.
+  if (user.role === 'admin') return void res.json(await sendLoginCode(user));
+  await finishLogin(req, res, user);
+}
+const LOGIN_CODE_TRIES = 5;
+async function sendLoginCode(user: UserDoc) {
+  const code = String(crypto.randomInt(1_000_000)).padStart(6, '0'), challenge = randomToken();
+  await User.updateOne({ _id: user._id }, { loginChallengeHash: sha256(challenge), loginCodeHash: pepperHash(code), loginCodeExpires: new Date(Date.now() + 10 * 60_000), loginCodeTries: 0 });
+  await sendMail(user.email!, 'code', user.locale!, '/login', { code });
+  return { codeRequired: true, challenge };
+}
+export async function loginCode(req: Request, res: Response) {
+  const b = parse(z.object({ challenge: z.string().min(10).max(200), code: z.string().trim().regex(/^\d{6}$/) }), req.body);
+  // The try is counted before the code is compared: guesses sent all at once cannot get past the limit.
+  const user = (await User.findOneAndUpdate(
+    { loginChallengeHash: sha256(b.challenge), loginCodeExpires: { $gt: new Date() }, loginCodeTries: { $lt: LOGIN_CODE_TRIES }, status: 'active' },
+    { $inc: { loginCodeTries: 1 } }, { returnDocument: 'after' }).select('+loginCodeHash')) as (UserDoc & { loginCodeHash?: string }) | null;
+  if (!user || isClosedDemoAccount(user.email!)) throw badRequest('CODE_EXPIRED', 'This code has expired. Sign in again.');
+  if (user.lockUntil && user.lockUntil > new Date()) throw new AppError(429, 'LOCKED', 'Too many attempts. Try again in 15 minutes.');
+  if (!safeEqual(pepperHash(b.code), user.loginCodeHash ?? '')) {
+    const n = (user.failedLogins ?? 0) + 1;
+    await User.updateOne({ _id: user._id }, n >= 8 ? { failedLogins: 0, lockUntil: new Date(Date.now() + 15 * 60_000) } : { $inc: { failedLogins: 1 } });
+    throw badRequest('BAD_CODE', 'This code is not correct');
+  }
+  // Used once: of two identical requests only one signs in.
+  const used = await User.updateOne({ _id: user._id, loginChallengeHash: sha256(b.challenge) }, { $unset: { loginChallengeHash: 1, loginCodeHash: 1, loginCodeExpires: 1, loginCodeTries: 1 } });
+  if (!used.modifiedCount) throw badRequest('CODE_EXPIRED', 'This code has expired. Sign in again.');
+  await finishLogin(req, res, user);
+}
+async function finishLogin(req: Request, res: Response, user: UserDoc) {
   await User.updateOne({ _id: user._id }, { failedLogins: 0, lastLoginAt: new Date(), $unset: { lockUntil: 1 } });
   signIn(res, user as any);
   req.user = user;

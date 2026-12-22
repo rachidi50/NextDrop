@@ -1,6 +1,9 @@
 import type { Strings } from './index';
 export const account: Strings = {
   'u.login': ['Content de vous revoir', 'Welcome back', 'مرحباً بعودتك', 'مرحبا بيك من جديد'],
+  'u.code': ['Code à 6 chiffres', '6-digit code', 'رمز من 6 أرقام', 'كود فيه 6 ديال الأرقام'],
+  'u.codeSent': ['Nous avons envoyé un code à votre adresse e-mail.', 'We sent a code to your email address.', 'أرسلنا رمزاً إلى بريدك الإلكتروني.', 'صيفطنا ليك كود ف الإيميل.'],
+  'u.codeGo': ['Confirmer', 'Confirm', 'تأكيد', 'أكد'], 'u.codeBack': ['Recommencer', 'Start again', 'البدء من جديد', 'عاود من الأول'],
   'u.email': ['E-mail', 'Email', 'البريد الإلكتروني', 'الإيميل'], 'u.password': ['Mot de passe', 'Password', 'كلمة المرور', 'كلمة السر'],
   'u.passHint': ['8 caractères minimum', 'At least 8 characters', '8 أحرف على الأقل', '8 ديال الحروف على الأقل'],
   'u.forgot': ['Mot de passe oublié ?', 'Forgot your password?', 'نسيت كلمة المرور؟', 'نسيتي كلمة السر؟'],

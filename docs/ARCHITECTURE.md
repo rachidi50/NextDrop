@@ -47,6 +47,7 @@ Requests for the same song are merged, even with different spelling.
 ## Security
 
 - Sessions are signed JWTs in `httpOnly`, `SameSite=Lax` cookies (`Secure` in production). Changing a password ends every other session and its live connection. Removing a team member cuts their access at once. A suspended account can still read its data but cannot change anything.
+- Administrators also need a 6-digit code sent by email: valid 10 minutes, 5 tries, used once. A password reset still relies on the mailbox alone, so the administrator's email account needs its own two-step sign-in.
 - Changes need a custom request header, which other sites cannot send.
 - Roles are checked on the server: guest, team member, DJ owner, administrator. Team members see what each song was tipped, which sets the queue order, but never earnings, withdrawals or notifications; their access stops if the plan no longer includes a team.
 - Bank account numbers are encrypted (AES-256-GCM key from `ENCRYPTION_KEY`); screens show the last four digits. Card data is never received.

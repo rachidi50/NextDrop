@@ -2,7 +2,7 @@ import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
 import { EmailOutbox } from '../models/index.js';
 
-type Template = 'verify' | 'reset' | 'invite' | 'trial_ending' | 'trial_ended' | 'sub_ending' | 'sub_ended' | 'payout';
+type Template = 'verify' | 'reset' | 'invite' | 'trial_ending' | 'trial_ended' | 'sub_ending' | 'sub_ended' | 'payout' | 'code';
 type L = 'fr' | 'en' | 'ar';
 const T: Record<Template, Record<L, [subject: string, body: string]>> = {
   verify: {
@@ -40,6 +40,11 @@ const T: Record<Template, Record<L, [subject: string, body: string]>> = {
     en: ['Your subscription has ended', 'Renew it to create and start new events. Your earnings are still available.'],
     ar: ['انتهى اشتراكك', 'جدّده لإنشاء حفلات جديدة وإطلاقها. تبقى أرباحك متاحة.'],
   },
+  code: {
+    fr: ['Votre code NextDrop : {code}', 'Saisissez le code {code} pour terminer la connexion. Il expire dans 10 minutes. Si ce n’est pas vous, changez votre mot de passe.'],
+    en: ['Your NextDrop code: {code}', 'Enter the code {code} to finish signing in. It expires in 10 minutes. If this was not you, change your password.'],
+    ar: ['رمز NextDrop الخاص بك: {code}', 'أدخل الرمز {code} لإتمام تسجيل الدخول. تنتهي صلاحيته بعد 10 دقائق. إن لم تكن أنت، فغيّر كلمة المرور.'],
+  },
   payout: {
     fr: ['Votre retrait {id} : {status}', 'Le statut de votre retrait de {amount} DH a changé.'],
     en: ['Your withdrawal {id}: {status}', 'The status of your {amount} DH withdrawal has changed.'],
@@ -57,6 +62,7 @@ export async function sendMail(to: string, template: Template, locale: string, p
   const link = env.PUBLIC_APP_URL + path;
   if (!transport) {
     await EmailOutbox.create({ to, subject, text: body, link });
+    if (env.NODE_ENV === 'development') console.log(`Email to ${to}: ${subject}`); // no mail server on this computer
     return;
   }
   // A mail outage must not fail the user's action; they can ask for the message again.

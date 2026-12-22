@@ -28,7 +28,7 @@ Open http://localhost:5173. The first start downloads a local MongoDB and fills 
 | `/start` | First screen of the installed app: guests scan a QR code or type an event code, DJs sign in |
 | `/demo/outbox` | Emails the app would have sent to the demo accounts or to you |
 
-Demo accounts: `pro@`, `starter@`, `elite@` and `admin@demo.nextdrop.dj`, password `demo-nextdrop`. Promo codes: `DROP50`, `ELITE40`.
+Demo accounts: `pro@`, `starter@`, `elite@` and `admin@demo.nextdrop.dj`, password `demo-nextdrop`. Signing in as administrator with a password also asks for a 6-digit code, found in `/demo/outbox`; the one-click entry on `/demo` does not. Promo codes: `DROP50`, `ELITE40`.
 
 ## The app
 

@@ -33,6 +33,7 @@ api.get('/plans', guest.publicPlans);
 /* Accounts */
 api.post('/auth/register', authLimiter, auth.register);
 api.post('/auth/login', authLimiter, auth.login);
+api.post('/auth/login/code', authLimiter, auth.loginCode);
 api.post('/auth/logout', auth.logout);
 api.post('/auth/verify', authLimiter, auth.verifyEmail);
 api.post('/auth/forgot', emailLimiter, auth.forgot);

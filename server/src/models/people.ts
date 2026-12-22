@@ -18,6 +18,11 @@ const userSchema = new Schema({
   failedLogins: { type: Number, default: 0 },
   lockUntil: Date,
   lastLoginAt: Date,
+  // Second sign-in step for administrators: a code sent by email.
+  loginChallengeHash: { type: String, select: false, index: true, sparse: true },
+  loginCodeHash: { type: String, select: false },
+  loginCodeExpires: { type: Date, select: false },
+  loginCodeTries: { type: Number, select: false },
   termsAcceptedAt: Date,
 }, { timestamps: true });
 
