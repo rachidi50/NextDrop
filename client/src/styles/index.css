@@ -77,3 +77,29 @@
 /* Latin titles stay readable in their own direction but align with the Arabic layout around them. */
 [dir='rtl'] :is(.truncate, .line-clamp-2)[dir='auto'] { text-align: right; }
 [dir='ltr'] :is(.truncate, .line-clamp-2)[dir='auto'] { text-align: left; }
+
+/* Party look. Slow movement only: nothing here flashes, and reduced-motion settings stop it. */
+.party { inset: 0; z-index: -10; overflow: hidden; pointer-events: none; }
+.party b { font-weight: inherit; }
+.party-glow { position: absolute; width: 70vmax; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, var(--glow), transparent); animation: drift 14s ease-in-out infinite alternate; }
+.party-glow:nth-child(1) { --glow: rgb(139 92 246 / 0.42); top: -30vmax; left: -25vmax; }
+.party-glow:nth-child(2) { --glow: rgb(255 45 149 / 0.32); top: 15%; right: -40vmax; animation-duration: 18s; animation-delay: -6s; }
+.party-glow:nth-child(3) { --glow: rgb(0 229 255 / 0.22); bottom: -38vmax; left: -15vmax; animation-duration: 22s; animation-delay: -11s; }
+.party-beam { position: absolute; top: -10%; width: 34vmax; height: 110%; transform-origin: 50% 0; background: linear-gradient(to bottom, var(--beam), transparent 85%); clip-path: polygon(48% 0, 52% 0, 100% 100%, 0 100%); animation: sweep 11s ease-in-out infinite alternate; }
+.party-beam:nth-of-type(4) { --beam: rgb(255 45 149 / 0.2); left: -8vmax; }
+.party-beam:nth-of-type(5) { --beam: rgb(0 229 255 / 0.17); right: -8vmax; animation-duration: 13s; animation-direction: alternate-reverse; }
+.party-confetti i { position: absolute; top: -12px; width: 6px; height: 10px; border-radius: 2px; background: var(--color-pink); opacity: 0; animation: fall linear infinite; }
+.party-confetti i:nth-child(3n) { background: var(--color-cyan); width: 6px; height: 6px; border-radius: 99px; }
+.party-confetti i:nth-child(3n + 1) { background: var(--color-lilac); }
+.party-bars { position: absolute; inset: auto 0 0; height: 16vh; display: flex; align-items: flex-end; gap: 3px; opacity: 0.28; mask-image: linear-gradient(transparent, #000); }
+.party-bars i { flex: 1; border-radius: 4px 4px 0 0; background: linear-gradient(to top, var(--color-violet), var(--color-pink), var(--color-cyan)); transform-origin: bottom; animation: eq 1.4s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: translate(9vmax, 7vmax) scale(1.18); } }
+@keyframes sweep { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
+@keyframes fall { 8% { opacity: 0.8; } 90% { opacity: 0.55; } 100% { transform: translateY(105vh) rotate(540deg); opacity: 0; } }
+
+.neon-text { background: linear-gradient(90deg, var(--color-cyan), var(--color-lilac), var(--color-pink), var(--color-lilac), var(--color-cyan)); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 7s linear infinite; }
+@keyframes shine { to { background-position: -200% 0; } }
+/* Dark enough for white text in every corner. */
+.party-card { background: linear-gradient(135deg, #6d28d9, #9d1b8f 55%, #be1466); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14) inset, 0 18px 60px -18px rgb(255 45 149 / 0.65); }
+.neon-edge { border: 1px solid transparent; background: linear-gradient(var(--color-coal), var(--color-coal)) padding-box, linear-gradient(120deg, var(--color-cyan), var(--color-violet), var(--color-pink)) border-box; box-shadow: 0 14px 44px -20px rgb(139 92 246 / 0.8); }
+.neon-glow { box-shadow: 0 8px 30px -6px rgb(255 45 149 / 0.7); }

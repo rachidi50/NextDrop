@@ -23,9 +23,9 @@ export function Logo({ className, animate }: { className?: string; animate?: boo
 
 type Variant = 'primary' | 'ghost' | 'tip' | 'quiet' | 'danger';
 const VARIANT: Record<Variant, string> = {
-  primary: 'bg-white text-ink hover:bg-lilac',
+  primary: 'bg-white text-ink hover:bg-lilac hover:shadow-[0_6px_28px_-6px_#b9a1ff]',
   ghost: 'border border-white/20 text-white hover:border-white/60 hover:bg-white/5',
-  tip: 'bg-pink text-ink hover:bg-[#ff5cad]',
+  tip: 'bg-linear-to-r from-pink to-lilac text-ink neon-glow hover:brightness-110',
   quiet: 'text-mute hover:text-white hover:bg-white/5',
   danger: 'border border-bad/40 text-bad hover:bg-bad/10',
 };

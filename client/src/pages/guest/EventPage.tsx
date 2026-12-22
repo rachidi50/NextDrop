@@ -1,3 +1,4 @@
+import { Party } from '@/components/Party';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronUp, Search, WifiOff, X, Zap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -93,14 +94,15 @@ export default function EventPage() {
   const active = me.requests.filter((r) => !['played', 'declined'].includes(r.status));
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl pb-32" style={{ '--accent': accent } as React.CSSProperties}>
+    <div className="relative isolate mx-auto min-h-dvh max-w-xl pb-32" style={{ '--accent': accent } as React.CSSProperties}>
+      <Party fixed bars={false} />
       {!online && <div role="status" className="sticky top-0 z-30 flex items-center justify-center gap-2 bg-warn py-1.5 text-sm font-medium text-ink"><WifiOff className="size-4" />{t('g.reconnecting')}</div>}
       <header className="relative isolate overflow-clip px-5 pb-6 pt-4">
         {event.coverUrl ? <><img src={event.coverUrl} alt="" className="absolute inset-0 -z-20 size-full object-cover" /><div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink via-ink/75 to-ink/40" /></> : <div className={cx('absolute inset-0 -z-10 [mask-image:linear-gradient(black_40%,transparent)]', `bg-${event.theme?.background ?? 'beam'}`)} />}
         <div className="flex items-center justify-between">{event.hideBranding ? <span /> : <Logo className="text-base" />}<div className="flex items-center gap-1">{live.status === 'live' ? <Live /> : <Status s={live.status} />}<LangSwitch /></div></div>
         <div className="mt-7 flex items-center gap-4">
           <Avatar src={dj.logoUrl || dj.avatarUrl} name={dj.stageName} className="size-20 text-3xl ring-2 ring-[var(--accent)] ring-offset-4 ring-offset-ink" />
-          <div className="min-w-0"><h1 className="text-3xl leading-tight">{dj.stageName}</h1><p className="text-mute">{event.name}</p><p className="text-sm text-dim">{event.venue}, {event.city}</p></div>
+          <div className="min-w-0"><h1 className="neon-text pb-0.5 text-4xl leading-tight">{dj.stageName}</h1><p className="text-mute">{event.name}</p><p className="text-sm text-dim">{event.venue}, {event.city}</p></div>
         </div>
         {event.theme?.welcome && <p className="mt-5 text-lg" dir="auto">{event.theme.welcome}</p>}
         <div className="-ms-3 mt-2"><Socials links={dj.socials} /></div>
@@ -109,7 +111,7 @@ export default function EventPage() {
       <main className="space-y-9 px-5">
         {live.status !== 'live' ? <Empty title={t(live.status === 'ended' ? 'g.ended' : 'g.scheduled')}>{live.status === 'scheduled' && dateTime(event.startsAt)}</Empty> : (
           <>
-            <section aria-label={t('g.now')} className="flex items-center gap-4 rounded-2xl bg-coal p-4">
+            <section aria-label={t('g.now')} className="neon-edge flex items-center gap-4 rounded-2xl p-4">
               {live.nowPlaying ? <><Cover src={live.nowPlaying.artwork} title={live.nowPlaying.title} className="size-16" /><div className="min-w-0 flex-1"><p className="text-sm text-dim">{t('g.now')}</p><p className="truncate font-display text-xl font-bold" dir="auto">{live.nowPlaying.title}</p><p className="truncate text-mute">{live.nowPlaying.artist}</p></div><Bars className="h-8 text-[var(--accent)]" /></> : <p className="text-mute">{t('g.nowNone')}</p>}
             </section>
             {me.blocked ? <p role="alert" className="rounded-2xl border border-bad/40 p-4 text-bad">{t('err.GUEST_BLOCKED')}</p> : live.settings.requestsPaused ? <p role="status" className="rounded-2xl border border-warn/40 p-4 text-warn">{t('g.paused')}</p> : <SearchBox slug={slug} blockExplicit={live.settings.blockExplicit} onPick={(track) => setPick({ kind: 'track', track })} />}

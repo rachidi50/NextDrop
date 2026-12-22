@@ -1,3 +1,4 @@
+import { Party } from '@/components/Party';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -19,7 +20,7 @@ const home = (me: Me) => (me.user.role === 'admin' ? '/admin' : me.user.role ===
 
 function Shell({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
   useTitle(title);
-  return <div className="grid grid-cols-1 min-h-dvh lg:grid-cols-2"><div className="flex flex-col p-6 sm:p-10"><div className="flex items-center justify-between"><Link to="/" aria-label="NextDrop"><Logo /></Link><LangSwitch /></div><main className="m-auto w-full max-w-md py-10"><h1 className="text-4xl sm:text-5xl">{title}</h1>{sub && <p className="mt-3 text-mute">{sub}</p>}<div className="mt-8">{children}</div></main></div><aside aria-hidden className="relative hidden items-center overflow-clip bg-violet lg:flex"><Wave className="h-[60vh]" color="#08080C" /></aside></div>;
+  return <div className="grid grid-cols-1 min-h-dvh lg:grid-cols-2"><div className="relative isolate flex flex-col overflow-clip p-6 sm:p-10"><Party bars={false} className="opacity-60" /><div className="flex items-center justify-between"><Link to="/" aria-label="NextDrop"><Logo /></Link><LangSwitch /></div><main className="m-auto w-full max-w-md py-10"><h1 className="neon-text pb-1 text-4xl sm:text-5xl">{title}</h1>{sub && <p className="mt-3 text-mute">{sub}</p>}<div className="mt-8">{children}</div></main></div><aside aria-hidden className="party-card relative isolate hidden items-center overflow-clip lg:flex"><Party className="!z-0" /><Wave className="h-[60vh]" color="#08080C" /></aside></div>;
 }
 function useForm(fn: (f: Record<string, string>) => Promise<unknown>) {
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);

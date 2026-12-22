@@ -1,3 +1,4 @@
+import { Party } from '@/components/Party';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { Check, Menu, Pause, Play, Plus, Volume2 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -46,6 +47,7 @@ function Hero() {
   const on = playing && sound;
   return (
     <section ref={ref} id="hero" className="relative isolate flex min-h-[100svh] flex-col overflow-clip pt-16">
+      <Party bars={false} />
       <div aria-hidden className="absolute -top-1/4 end-[-10%] -z-10 h-[90%] w-[70%] rounded-full bg-violet/20 blur-[140px]" />
       <div className="wrap-page grid grid-cols-1 flex-1 items-center gap-x-4 py-8 min-[900px]:grid-cols-[1.05fr_1fr]">
         <motion.div style={{ opacity: fade }} className="relative z-10 min-[900px]:py-12">
