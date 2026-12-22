@@ -9,14 +9,22 @@ import { liveState, djState, withoutMoney } from '../services/views.js';
 let io: Server | undefined;
 const presence = new Map<string, Map<string, number>>(); // eventId -> guestId -> open tabs
 
-const cookies = (h = '') => Object.fromEntries(h.split(/;\s*/).filter(Boolean).map((c) => { const i = c.indexOf('='); return [c.slice(0, i), decodeURIComponent(c.slice(i + 1))]; }));
+// Everything below comes from a stranger's browser: a bad value must never throw, or the whole server stops.
+const decode = (v: string) => { try { return decodeURIComponent(v); } catch { return ''; } };
+const cookies = (h = '') => Object.fromEntries(h.split(/;\s*/).filter(Boolean).map((c) => { const i = c.indexOf('='); return [c.slice(0, i), decode(c.slice(i + 1))]; }));
+/** Another website must not open a live connection with a visitor's cookies. */
+function ownPage(origin: string | undefined, host: string | undefined) {
+  if (!env.isProd || !origin) return true;
+  try { return origin === new URL(env.PUBLIC_APP_URL).origin || new URL(origin).host === host; } catch { return false; }
+}
+const MAX_JOINS = 30; // a phone joins one event, and again after each reconnection
 export const activeGuests = (eventId: string) => presence.get(eventId)?.size ?? 0;
 
 export function startSocket(http: HttpServer) {
-  io = new Server(http, { cors: env.isProd ? undefined : { origin: true, credentials: true }, maxHttpBufferSize: 1e4, pingTimeout: 30_000 });
+  io = new Server(http, { cors: env.isProd ? undefined : { origin: true, credentials: true }, maxHttpBufferSize: 1e4, pingTimeout: 30_000, allowRequest: (req, done) => done(null, ownPage(req.headers.origin, req.headers.host)) });
   io.on('connection', (socket) => {
     const jar = cookies(socket.handshake.headers.cookie);
-    let joined: { eventId: string; guestId: string } | null = null;
+    let joined: { eventId: string; guestId: string } | null = null, joins = 0;
 
     // DJ dashboard
     void userFromToken(jar[SESSION_COOKIE]).then((u) => { 
@@ -25,10 +33,10 @@ export function startSocket(http: HttpServer) {
     });
 
     // Guests and venue screens
-    socket.on('event:join', async (slug: unknown, ack?: (v: unknown) => void) => {
-      if (typeof slug !== 'string') return;
+    const join = async (slug: unknown, ack: (v: unknown) => void) => {
+      if (typeof slug !== 'string' || slug.length > 64 || ++joins > MAX_JOINS) return ack({ ok: false });
       const event = await Event.findOne({ slug, deletedAt: null }, { _id: 1 }).catch(() => null);
-      if (!event) return ack?.({ ok: false });
+      if (!event) return ack({ ok: false });
       const eventId = String(event._id);
       void socket.join(`event:${eventId}`);
       const token = jar[GUEST_COOKIE];
@@ -41,7 +49,10 @@ export function startSocket(http: HttpServer) {
         presence.set(eventId, room);
         sendPresence(eventId);
       }
-      ack?.({ ok: true });
+      ack({ ok: true });
+    };
+    socket.on('event:join', (slug: unknown, ack: unknown) => {
+      join(slug, typeof ack === 'function' ? (ack as (v: unknown) => void) : () => {}).catch((e) => console.error(e));
     });
     socket.on('disconnect', () => {
       if (!joined) return;

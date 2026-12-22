@@ -8,6 +8,9 @@ import { startSocket } from './realtime/socket.js';
 import { ensurePlatform, resetDemo } from './scripts/demo-data.js';
 import { startJobs } from './services/jobs.js';
 
+// Last safety net: one failed background task is logged and must not stop the night for everyone.
+process.on('unhandledRejection', (e) => console.error('Unhandled rejection', e));
+
 await connectDb();
 const firstRun = !(await SubscriptionPlan.exists({}));
 await ensurePlatform();

@@ -56,6 +56,8 @@ Requests for the same song are merged, even with different spelling.
 - Repeating a payment, a withdrawal or a promo code does nothing more: tips, subscriptions and withdrawals carry a single-use key, the balance check and the debit are one database write, and each promo code gives each DJ one discount. Payment notifications count only with a valid signature and the amount the server expected.
 - Sign-in: 15-minute lock after repeated wrong passwords, rate limits per address, long random reset links that expire, and the same answer whether or not an email has an account. Request bodies are checked field by field, so database operators cannot be smuggled in.
 - No secret ever reaches the browser; `.env` files are ignored by Git. The app uses no AI model, so there is nothing to prompt-inject.
+- The live connection treats everything a browser sends as hostile: a bad cookie or message is ignored, joins are limited, and in production other websites cannot open it.
+- With demo mode off, the `@demo.nextdrop.dj` accounts (public password) cannot sign in, even if they are still in the database.
 - In demo mode anyone can enter the demo accounts, including the demo administrator, and the demo inbox only shows the demo accounts' mail and the signed-in visitor's own. Never share a demo link with people you do not trust, and never use it for real accounts.
 - The installed app's service worker never stores API answers or pages, only versioned files and the offline page.
 - Production refuses to start with missing or short secrets, or with demo mode on unless `ALLOW_DEMO_IN_PRODUCTION=true`.

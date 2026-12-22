@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import { inTransaction } from '../config/db.js';
-import { parse, SESSION_COOKIE, signIn, signOut, userFromToken } from '../middleware/index.js';
+import { isClosedDemoAccount, parse, SESSION_COOKIE, signIn, signOut, userFromToken } from '../middleware/index.js';
 import { AuditLog, DJ, Event, EmailOutbox, getSettings, Notification, PromoRedemption, Payout, Refund, SongRequest, Subscription, Transaction, TrialClaim, User, type UserDoc } from '../models/index.js';
 import { dropConnections } from '../realtime/socket.js';
 import { audit } from '../services/audit.js';
@@ -83,6 +83,7 @@ export async function login(req: Request, res: Response) {
   const bad = new AppError(401, 'BAD_CREDENTIALS', 'Email or password is incorrect');
   if (user?.lockUntil && user.lockUntil > new Date()) throw new AppError(429, 'LOCKED', 'Too many attempts. Try again in 15 minutes.');
   const ok = await bcrypt.compare(b.password, user?.passwordHash ?? DUMMY);
+  if (user && isClosedDemoAccount(user.email!)) throw bad;
   if (!user || !ok || !user.passwordHash) {
     if (user) {
       const n = (user.failedLogins ?? 0) + 1;
@@ -125,7 +126,7 @@ export async function resendVerification(req: Request, res: Response) {
 export async function forgot(req: Request, res: Response) {
   const b = parse(z.object({ email }), req.body);
   const u = await User.findOne({ email: b.email, status: 'active' });
-  if (u) {
+  if (u && !isClosedDemoAccount(u.email!)) {
     const token = randomToken();
     await User.updateOne({ _id: u._id }, { resetTokenHash: sha256(token), resetExpires: new Date(Date.now() + 3600_000) });
     await sendMail(u.email, 'reset', u.locale!, `/reset?token=${token}`);

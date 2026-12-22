@@ -26,13 +26,16 @@ export function signIn(res: Response, user: { _id: unknown; tokenVersion: number
 export const signOut = (res: Response) => res.clearCookie(SESSION_COOKIE, cookieOpts);
 export const setGuestCookie = (res: Response, token: string) => res.cookie(GUEST_COOKIE, token, { ...cookieOpts, maxAge: 30 * 86400_000 });
 
+/** The demo accounts' password is public. Outside demo mode they cannot be used, even if they are still in the database. */
+export const isClosedDemoAccount = (email: string) => !env.DEMO_MODE && email.toLowerCase().endsWith('@demo.nextdrop.dj');
+
 /** Shared by HTTP and Socket.io. tokenVersion lets password changes and suspensions revoke sessions at once. */
 export async function userFromToken(token?: string): Promise<UserDoc | null> {
   if (!token) return null;
   try {
     const p = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as { sub: string; v: number };
     const user = await User.findById(p.sub);
-    return user && user.tokenVersion === p.v && user.status === 'active' ? (user as UserDoc) : null;
+    return user && user.tokenVersion === p.v && user.status === 'active' && !isClosedDemoAccount(user.email!) ? (user as UserDoc) : null;
   } catch {
     return null;
   }

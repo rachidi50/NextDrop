@@ -247,6 +247,26 @@ describe('payments', () => {
     expect(await reconcile()).toMatchObject({ balanced: true });
   });
 
+  it('survives hostile messages on the live connection', async () => {
+    const bad = connect(base, { transports: ['websocket'], extraHeaders: { cookie: 'a=%; nd_guest=%E0%A4%A' } });
+    await new Promise<void>((r) => bad.on('connect', () => r()));
+    bad.emit('event:join', 'demo-live', 'not-a-function');
+    bad.emit('event:join', { $ne: null }, 42);
+    bad.emit('event:join', 'x'.repeat(500));
+    expect(await new Promise((r) => bad.emit('event:join', 'demo-live', r))).toEqual({ ok: true });
+    bad.close();
+  });
+
+  it('closes the demo accounts, whose password is public, once demo mode is off', async () => {
+    const signedIn = agent(), login = { email: 'admin@demo.nextdrop.dj', password: 'demo-nextdrop' };
+    expect((await post(signedIn, '/auth/login', login)).status).toBe(200);
+    env.DEMO_MODE = false;
+    try {
+      expect((await post(agent(), '/auth/login', login)).status).toBe(401);
+      expect((await signedIn.get('/api/admin/overview')).status).toBe(401);
+    } finally { env.DEMO_MODE = true; }
+  });
+
   it('answers a tip sent several times at once with one payment', async () => {
     const { a } = await newDj('pro'), ev = await liveEvent(a), g = await guest(ev.slug), k = idem();
     const rs = await Promise.all(Array.from({ length: 6 }, () => post(g, `/public/events/${ev.slug}/tips`, { amount: 2000, idempotencyKey: k })));
